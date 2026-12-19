@@ -107,7 +107,7 @@ function enqueueReceived(id) {
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || !target || document.getElementById('pregnancy-v2-wrap')) return;
-  entry = makePregnancyEntry(target,{version:'3.2.2',initialOrb:orbVisible,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible});
+  entry = makePregnancyEntry(target,{version:'3.3.0',initialOrb:orbVisible,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible});
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
   on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',enqueueReceived);

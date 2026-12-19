@@ -1,4 +1,4 @@
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.2.2)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.0)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -525,7 +525,7 @@
   background: var(--pg-surface-soft);
 }
 
-/* v3.2.2: compact native entry, viewport-safe modal and mobile layouts */
+/* v3.3.0: compact native entry, viewport-safe modal and mobile layouts */
 .pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
 .pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
 .pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
@@ -579,3 +579,68 @@
   .pg-panel .pg-row { gap:6px; }
 }
 @media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
+
+/* 3.3.0 — compact, flat workspace; local theme tokens only */
+.pg-shell-dialog {width:min(940px,calc(100% - 20px));height:min(800px,calc(100dvh - 20px));background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));}
+.pg-shell-dialog,.pg-shell-dialog *,.pg-entry-settings,.pg-entry-settings *{text-shadow:none!important;-webkit-text-stroke-width:0!important}
+.pg-shell-dialog,.pg-panel{font-size:14px;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.pg-shell-dialog .pg-shell-header{min-height:44px;padding:6px 14px}
+.pg-shell-scroll{flex:1;scrollbar-width:thin}
+.pg-shell-scroll>.pg-panel{max-width:none;padding:12px 16px}
+.pg-shell-scroll>.pg-panel>.pg-role-toolbar:first-child{display:flex}
+.pg-panel .pg-role-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:0 0 10px;border-bottom:1px solid var(--pg-border)}
+.pg-role-toolbar>select,.pg-role-toolbar>small{flex:1;min-width:0}
+.pg-role-toolbar>button{flex:none}
+.pg-panel button,.pg-panel input,.pg-panel select,.pg-panel textarea{font-size:13px;line-height:1.4;border-radius:5px;min-width:0;padding:6px 8px}
+.pg-panel button{min-height:32px}
+.pg-panel .pg-injection-toggle[aria-pressed=true]{font-weight:600;border-color:var(--pg-accent);background:transparent}
+.pg-panel .pg-hero{margin:0;padding:13px 0 10px;border:0;border-bottom:1px solid var(--pg-border);border-radius:0;background:transparent;box-shadow:none}
+.pg-overview-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pg-identity{min-width:0}
+.pg-panel .pg-identity h3{font-size:16px;line-height:1.4;margin:0 0 3px}
+.pg-primary-value{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.pg-primary-value strong{font-size:24px;line-height:1.25;font-weight:650;font-variant-numeric:tabular-nums}
+.pg-overview-meta{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;color:var(--pg-text);font-size:12px}
+.pg-panel .pg-time-row{gap:6px;margin-top:8px;flex-wrap:wrap}
+.pg-panel .pg-time-row input{width:54px!important}
+.pg-panel .pg-time-row button{min-height:32px}
+.pg-panel .pg-workspace{display:grid;grid-template-columns:156px minmax(0,1fr);gap:0;align-items:start;margin-top:12px}
+.pg-navigation{min-width:0;padding-right:10px;border-right:1px solid var(--pg-border)}
+.pg-nav-summary{display:none}
+.pg-navigation:not([open])>.pg-nav-list,.pg-nav-list{display:block}
+.pg-nav-group{padding:10px 8px 4px;font-size:11px;font-weight:600;opacity:.8}
+.pg-nav-group:first-child{padding-top:0}
+.pg-panel .pg-nav-item{display:block;text-align:left;width:100%;border:0;background:transparent;border-radius:5px;padding:8px;min-height:36px;color:var(--pg-text);font-weight:400}
+.pg-panel .pg-nav-item.is-active{background:var(--pg-accent-soft);font-weight:650;box-shadow:inset 2px 0 var(--pg-accent)}
+.pg-content{min-width:0;padding:0 0 0 16px}
+.pg-panel .pg-content>.pg-card{border:0;border-bottom:1px solid var(--pg-border);background:transparent;border-radius:0;margin:0 0 16px;padding:0 0 16px;box-shadow:none}
+.pg-panel .pg-content h3{font-size:15px;font-weight:650;margin:0 0 12px;line-height:1.45}
+.pg-panel .pg-content h4{font-size:13px;margin:10px 0 6px}
+.pg-panel .pg-subcard{border:0;border-top:1px solid var(--pg-border);border-radius:0;background:transparent;padding:10px 0;margin:8px 0}
+.pg-panel .pg-grid,.pg-panel .pg-grid-inputs{gap:8px}
+.pg-panel .pg-stat{padding:8px 4px;border:0;border-bottom:1px solid var(--pg-border);border-radius:0;background:transparent}
+.pg-panel .pg-stat-label,.pg-panel .pg-stat-sub,.pg-panel small,.pg-panel label{color:var(--pg-text)}
+.pg-panel .pg-stat-label,.pg-panel .pg-stat-sub,.pg-panel small{opacity:.82}
+.pg-panel .pg-stat-val{font-size:16px;font-variant-numeric:tabular-nums;font-weight:600}
+.pg-panel .pg-badge{border:0;background:transparent;padding:1px 3px;font-size:12px;border-radius:0}
+.pg-panel .pg-chart-wrap{border:1px solid var(--pg-border);background:transparent;padding:5px;border-radius:6px}
+.pg-panel .pg-art-card,.pg-panel .pg-ach,.pg-panel .pg-floor-item{box-shadow:none;border-radius:5px;background:transparent}
+.pg-disclaimer{display:block;margin-top:12px}
+@media(max-width:720px){
+ .pg-shell-dialog{width:calc(100% - 12px);height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}
+ .pg-shell-scroll>.pg-panel{padding:10px 12px}
+ .pg-panel .pg-workspace{display:block;margin-top:8px}
+ .pg-navigation{border:0;padding:0;margin-bottom:14px}
+ .pg-panel .pg-nav-summary{display:flex;align-items:center;gap:8px;padding:9px 6px;min-height:38px;border-bottom:1px solid var(--pg-border);list-style:none;cursor:pointer}
+ .pg-nav-summary::-webkit-details-marker{display:none}
+ .pg-nav-caption{font-size:12px;opacity:.8;font-weight:400}
+ .pg-nav-summary strong{flex:1}
+ .pg-nav-arrow{font-size:16px}
+ .pg-navigation:not([open])>.pg-nav-list{display:none}
+ .pg-navigation[open]>.pg-nav-list{display:block;max-height:48dvh;overflow:auto;padding:6px 0;border-bottom:1px solid var(--pg-border)}
+ .pg-panel .pg-nav-item{min-height:40px;padding:9px}
+ .pg-content{padding:0}
+ .pg-panel .pg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pg-panel .pg-grid-inputs{grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr))}
+ .pg-primary-value strong{font-size:22px}
+}

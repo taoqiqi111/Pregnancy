@@ -320,10 +320,11 @@ export function mount(root, s, save) {
       return r;
     };
 
+    let sectionHost = root;
     const section = title => {
       const box = el('div', null, 'pg-card');
       if (title) box.append(el('h3', title));
-      root.append(box);
+      sectionHost.append(box);
       return box;
     };
 
@@ -368,27 +369,14 @@ export function mount(root, s, save) {
       return t;
     };
 
-    // Header
-    root.append(
-      row(
-        el('h2', '孕期档案 · 3.2.2')
-      ),
-      row(
-        button(s.enabled ? '后台注入：开启' : '后台注入：关闭', () => (s.enabled = !s.enabled), s.enabled),
-        button('新增角色', () => {
-          const n = newProfile('角色 ' + (s.profiles.length + 1));
-          s.profiles.push(n);
-          s.active = n.id;
-        }),
-        s.profiles.length
-          ? select(s.profiles.map(x => [x.id, x.name]), s.active, v => (s.active = v))
-          : el('small', '请先新增角色'),
-        button(s.ui.fabOpen ? '收起悬浮窗' : '展开悬浮窗', () => {
-          s.ui.fabOpen = !s.ui.fabOpen;
-        })
-      )
-    );
-
+    // Compact role toolbar
+    const toolbar = el('div', null, 'pg-role-toolbar');
+    const roleSelect = s.profiles.length ? select(s.profiles.map(x => [x.id, x.name]), s.active, v => (s.active = v)) : el('small', '尚未建立角色');
+    const add = button('＋ 角色', () => { const n = newProfile('角色 ' + (s.profiles.length + 1)); s.profiles.push(n); s.active = n.id; });
+    const injection = button(s.enabled ? '注入开' : '注入关', () => (s.enabled = !s.enabled));
+    injection.classList.add('pg-injection-toggle'); injection.setAttribute('aria-pressed', String(s.enabled));
+    toolbar.append(roleSelect, add, injection);
+    root.append(toolbar);
     if (toastText) {
       root.append(el('div', toastText, 'pg-toast'));
       toastText = '';
@@ -406,22 +394,18 @@ export function mount(root, s, save) {
     const heroFlex = el('div', null, 'pg-hero-flex');
 
     const heroMain = el('div', null, 'pg-hero-main');
-    heroMain.append(
-      row(
-        el('h3', `${p.name} · ${phase(p)}`),
-        el('span', currentArt.title, 'pg-badge'),
-        el('span', p.known ? '角色已知妊娠' : '角色未知妊娠', 'pg-badge'),
-        el('span', `剧情日 ${currentFictionDate(p)}`, 'pg-badge')
-      ),
-      el(
-        'div',
-        p.stage === 'cycle'
-          ? `生理周期第 ${p.cycleDay} / ${p.cycleLength} 天（当前基础受孕率参考 ${cycleBaseConceptionRate(p)}%）`
-          : p.stage === 'postpartum'
-            ? `产后恢复第 ${p.postpartum} 天（分娩孕龄 ${gest(p)}）`
-            : `当前孕龄：${gest(p)}（第 ${p.day} 天） · ${currentArt.subtitle}`
-      )
-    );
+    const overviewHead = el('div', null, 'pg-overview-head');
+    const identity = el('div', null, 'pg-identity');
+    identity.append(el('h3', p.name), el('small', phase(p) + ' · ' + currentFictionDate(p)));
+    const currentValue = p.stage === 'cycle' ? p.cycleDay + ' / ' + p.cycleLength : p.stage === 'postpartum' ? p.postpartum + ' 天' : gest(p);
+    const primary = el('div', null, 'pg-primary-value');
+    primary.append(el('small', p.stage === 'cycle' ? '周期日' : p.stage === 'postpartum' ? '产后' : '当前孕周'), el('strong', currentValue));
+    overviewHead.append(identity, primary);
+    heroMain.append(overviewHead);
+    const meta = el('div', null, 'pg-overview-meta');
+    meta.append(el('span', p.stage === 'cycle' ? '基础受孕率（剧情） ' + cycleBaseConceptionRate(p) + '%' : p.known ? '已知妊娠' : '未知妊娠'));
+    if (p.stage !== 'cycle') meta.append(el('span', currentArt.title));
+    heroMain.append(meta);
     if (p.stage === 'pregnancy' || p.stage === 'labor') {
       const bar = el('progress');
       bar.max = 280;
@@ -440,46 +424,42 @@ export function mount(root, s, save) {
       customDays = Math.max(1, Math.min(300, Math.trunc(Number(customInput.value) || 14)));
     };
 
-    heroMain.append(
-      row(
+    const timeRow = row(
         button('+1天', mutate(() => advance(p, 1))),
         button('+7天', mutate(() => advance(p, 7))),
         customInput,
         button('推进', mutate(() => advance(p, customDays))),
-        button(
-          p.stage === 'pregnancy' ? '进入待产' : p.stage === 'labor' ? '推进产程' : '产后状态',
-          mutate(() => nextLabor(p))
-        )
-      )
+        ...((p.stage === 'pregnancy' || p.stage === 'labor') ? [button(p.stage === 'pregnancy' ? '进入待产' : '推进产程', mutate(() => nextLabor(p)))] : [])
     );
+    timeRow.classList.add('pg-time-row'); heroMain.append(timeRow);
     heroFlex.append(heroMain);
     hero.append(heroFlex);
     root.append(hero);
 
-    // Navigation Tabs
-    const tabs = [
-      ['overview', '总览与阶段文字'],
-      ['placenta', '胎盘与羊水计算'],
-      ['uterus3d', '三维子宫空间'],
-      ['humanbio', '人类生理与干预'],
-      ['fetus', '胎儿与母体产科'],
-      ['judge', '推演API与骰池'],
-      ['calendar', '日历与成就'],
-      ['floors', '楼层快照与时光机'],
-      ['bindings', '角色卡与世界书']
+    // One navigation tree, compact disclosure on narrow screens.
+    const groups = [
+      ['生理档案', [['overview','状态总览'],['humanbio','母体生理'],['fetus','胎儿与产检']]],
+      ['孕期监测', [['placenta','胎盘与羊水'],['uterus3d','宫腔空间']]],
+      ['剧情工具', [['calendar','日历与成就'],['floors','时光机']]],
+      ['系统设置', [['judge','推演与骰池'],['bindings','角色与世界书']]]
     ];
-    const tabBar = el('div', null, 'pg-tabs');
-    for (const [id, label] of tabs) {
-      const tb = el('button', label, 'pg-tab' + (activeTab === id ? ' is-active' : ''));
-      tb.type = 'button';
-      tb.onclick = () => {
-        activeTab = id;
-        render();
-      };
-      tabBar.append(tb);
+    const currentLabel = groups.flatMap(g=>g[1]).find(x=>x[0]===activeTab)?.[1] || '状态总览';
+    const layout=el('div',null,'pg-workspace');
+    const nav=el('details',null,'pg-navigation');
+    const summary=el('summary',null,'pg-nav-summary');
+    summary.append(el('span','栏目','pg-nav-caption'),el('strong',currentLabel),el('span','⌄','pg-nav-arrow'));nav.append(summary);
+    const navList=el('nav',null,'pg-nav-list');navList.setAttribute('aria-label','孕期档案栏目');
+    for(const [group,items] of groups){
+      navList.append(el('div',group,'pg-nav-group'));
+      for(const [id,label] of items){
+        const tb=el('button',label,'pg-nav-item'+(activeTab===id?' is-active':''));
+        tb.type='button';if(activeTab===id)tb.setAttribute('aria-current','page');
+        tb.onclick=()=>{activeTab=id;nav.open=false;render();};
+        navList.append(tb);
+      }
     }
-    root.append(tabBar);
-
+    nav.append(navList);layout.append(nav);
+    sectionHost=el('div',null,'pg-content');layout.append(sectionHost);root.append(layout);
     const fetusCount = Math.max(1, p.fetuses.length || 1);
     const firstFetusW = p.fetuses[0]?.weight ? Number(p.fetuses[0].weight) : null;
     const af = calcAmnioticFluid(p.day, p.fluidModel, fetusCount, p.chorionicity);
@@ -1376,7 +1356,7 @@ export function mount(root, s, save) {
     }
 
     // Reference textbooks (obstetrics.js) and AI prompt injection (engine.js / judge-api.js) run silently in background only.
-    root.append(el('small', '虚构剧情辅助工具，所有产科公式与区间仅用于创作参考，不用于现实医疗判断。'));
+    sectionHost.append(el('small', '虚构剧情辅助工具，所有产科公式与区间仅用于创作参考，不用于现实医疗判断。','pg-disclaimer'));
   }
 
   render();

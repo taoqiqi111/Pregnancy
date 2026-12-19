@@ -1,5 +1,5 @@
 /* Native magic-wand entry and responsive panel shell. */
-export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.2.2",initialOrb=true}={}){
+export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.0",initialOrb=true}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const wrap=e('details','pg-entry-settings');wrap.id='pregnancy-v2-wrap';
