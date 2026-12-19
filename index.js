@@ -1,16 +1,108 @@
-import {fresh,prompt} from './engine.js';
-import {mount} from './ui.js';
-import {captureFloor,reconcile,migrate} from './rollback.js';
-const KEY='pregnancy_v2';let current=null,render=null,owner=null,lastPrompt=null;
-const ctx=()=>globalThis.SillyTavern?.getContext?.();
-const identity=c=>c?.chatId??c?.getCurrentChatId?.()??c?.chatMetadata;
-function valid(c){return !!(c&&current&&c.chatMetadata?.[KEY]===current&&identity(c)===owner)}
-function apply(c=ctx()){if(!valid(c))return;const value=prompt(current);if(value===lastPrompt)return;c.setExtensionPrompt?.(KEY,value,1,0,false);lastPrompt=value}
-function persist(c=ctx()){if(!valid(c))return;try{Promise.resolve(c.saveMetadata?.()).catch(e=>console.error('[Pregnancy] metadata save',e))}catch(e){console.error('[Pregnancy] metadata save',e)}}
-function save(){const c=ctx();if(!valid(c))return;apply(c);persist(c)}
-function check(){const c=ctx();if(!valid(c)||!Array.isArray(c.chat))return;const r=reconcile(current,c.chat);if(r){save();refreshOpen();if(r.restored)globalThis.toastr?.info?.('Pregnancy：已恢复楼层 '+r.index+' 之前的状态')}}
-function load(){const c=ctx(),panel=document.querySelector('#pregnancy-v2-panel');current=null;render=null;owner=null;lastPrompt=null;c?.setExtensionPrompt?.(KEY,'',1,0,false);if(!c?.chatMetadata){panel?.replaceChildren();return}const state=c.chatMetadata[KEY]??=fresh();if(!Array.isArray(state.profiles))state.profiles=[];if(!Array.isArray(state.history))state.history=[];current=migrate(state);owner=identity(c);if(Array.isArray(c.chat))reconcile(current,c.chat);if(panel)render=mount(panel,current,()=>{if(current===state&&valid(ctx()))save()});save()}
-function received(id){const c=ctx();if(!valid(c)||!current.enabled||!Array.isArray(c.chat))return;check();if(captureFloor(current,c.chat,Number(id))){save();try{Promise.resolve(c.saveChat?.()).catch(console.error)}catch(e){console.error(e)}refreshOpen()}}
-function refreshOpen(){if(document.getElementById('pregnancy-v2-wrap')?.open)render?.()}
-function init(){const c=ctx(),target=document.querySelector('#extensions_settings2')||document.querySelector('#extensions_settings');if(!c||!target||document.getElementById('pregnancy-v2-wrap'))return;const wrap=document.createElement('details');wrap.id='pregnancy-v2-wrap';const title=document.createElement('summary');title.textContent='Pregnancy · 孕期档案 2.1.1';const panel=document.createElement('div');panel.id='pregnancy-v2-panel';wrap.append(title,panel);target.append(wrap);wrap.addEventListener('toggle',()=>{if(wrap.open)render?.()});load();const events=c.eventTypes||c.event_types||{},bus=c.eventSource;if(!bus)return;const on=(k,fn)=>{if(events[k])bus.on(events[k],fn)};on('CHAT_CHANGED',load);on('MESSAGE_RECEIVED',received);for(const k of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED'])on(k,check)}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+import { fresh, ensureState, prompt, advance, applyConceptionResult, nextLabor, syncAchievements } from './engine.js';
+import { mount, mountFloatingOrb } from './ui.js';
+import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
+import { runJudgePipeline } from './judge-api.js';
+import { getHostContext } from './host-adapter.js';
+
+const KEY = 'pregnancy_v2';
+let current = null, render = null, renderFab = null, lastPrompt = null;
+let generation = 0, queue = Promise.resolve(), pending = null;
+const clone = value => JSON.parse(JSON.stringify(value));
+const actions = { advanceDays: advance, applyConception: applyConceptionResult, advanceLabor: nextLabor };
+function sameHost(h, s = current) { return !!(h.available && s && s === current && h.chatMetadata?.[KEY] === s); }
+function reportError(e) { console.warn('[Pregnancy]', e); }
+function safeCall(fn) { try { Promise.resolve(fn()).catch(reportError); } catch (e) { reportError(e); } }
+function apply(h = getHostContext()) {
+  if (!sameHost(h)) return;
+  const value = prompt(current);
+  if (lastPrompt !== value) { h.setExtensionPrompt(KEY, value, 1, 0, false); lastPrompt = value; }
+}
+function save(s = current, refreshOrb = true) {
+  const h = getHostContext();
+  if (!sameHost(h, s)) return;
+  syncAchievements(s); apply(h); safeCall(h.saveMetadata);
+  if (refreshOrb) renderFab?.();
+}
+function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); }
+function load() {
+  invalidate();
+  const h = getHostContext();
+  const panel = document.querySelector('#pregnancy-v2-panel');
+  current = null; render = null; renderFab = null; lastPrompt = null;
+  if (h.available) h.setExtensionPrompt(KEY, '', 1, 0, false);
+  if (!h.available || !h.chatMetadata) {
+    panel?.replaceChildren(); document.querySelector('#pg-fab-wrap')?.remove(); return;
+  }
+  current = ensureState(h.chatMetadata[KEY] ??= fresh());
+  h.chatMetadata[KEY] = current;
+  const s = current;
+  if (Array.isArray(h.chat)) rollbackDeleted(s, h.chat);
+  const saveBound = () => save(s);
+  if (panel) render = mount(panel, s, saveBound);
+  renderFab = mountFloatingOrb(s, saveBound, () => { if (sameHost(getHostContext(), s)) render?.(); });
+  save(s, false);
+}
+function reconcile() {
+  const h = getHostContext();
+  if (!sameHost(h) || !Array.isArray(h.chat)) return;
+  const result = rollbackDeleted(current, h.chat);
+  if (!result) return;
+  invalidate(); save(); render?.();
+  if (result.restored) h.notify('Pregnancy：已回档至楼层 ' + result.index + ' 之前', 'info');
+}
+function enqueueReceived(id) {
+  const h = getHostContext();
+  if (!sameHost(h) || !Array.isArray(h.chat) || !current.enabled) return;
+  reconcile();
+  const s = current, epoch = generation, index = Number(id), m = h.chat[index];
+  if (!m || m.is_user || m.is_system) return;
+  const fid = floorId(m, true), text = String(m.mes || ''), swipe = m.swipe_id ?? 0;
+  safeCall(h.saveChat);
+  const live = () => {
+    const hh = getHostContext();
+    if (generation !== epoch || !sameHost(hh, s) || !s.enabled) return null;
+    const i = hh.chat?.findIndex(x => floorId(x) === fid) ?? -1;
+    const mm = hh.chat?.[i];
+    return i >= 0 && String(mm?.mes || '') === text && (mm?.swipe_id ?? 0) === swipe ? {h:hh,i} : null;
+  };
+  queue = queue.catch(reportError).then(async () => {
+    const match = live();
+    if (!match || isFloorExcluded(s, fid)) return;
+    if (!captureFloor(s, match.h.chat, match.i)) return;
+    save(s, false);
+    const frame = s.floorFrames.find(f => f.id === fid);
+    const p = s.profiles.find(x => x.id === s.active);
+    if (!p || !s.judge?.autoRun) { render?.(); return; }
+    const baseline = JSON.stringify([p, s.dice]);
+    const work = { profiles: [clone(p)], active: p.id, dice: clone(s.dice), judge: clone(s.judge) };
+    const controller = new AbortController(); pending = controller;
+    try {
+      const res = await runJudgePipeline({state:work, profile:work.profiles[0], messageText:text, applyActions:actions, signal:controller.signal});
+      const target = s.profiles.find(x=>x.id===p.id);
+      if (!live() || controller.signal.aborted || !target || !s.floorFrames.includes(frame) || isFloorExcluded(s,fid)) return;
+      if (JSON.stringify([target,s.dice]) !== baseline) {
+        frame.note = '状态已手动修改，本次推演结果未应用'; save(s); render?.(); return;
+      }
+      Object.assign(target, work.profiles[0]); s.dice = work.dice;
+      for (const key of ['lastStatus','lastRunAt','lastSummary']) s.judge[key] = work.judge[key];
+      frame.note = res.summary; save(s); render?.();
+    } catch (e) {
+      if (live() && !controller.signal.aborted && s.floorFrames.includes(frame)) {
+        frame.note = '推演失败，未修改生理状态';
+        s.judge.lastStatus = String(e?.message || '推演失败'); save(s); render?.();
+      }
+    } finally { if (pending === controller) pending = null; }
+  });
+}
+function init() {
+  const h = getHostContext(), target = h.findMountTarget?.();
+  if (!h.available || !target || document.getElementById('pregnancy-v2-wrap')) return;
+  const wrap = document.createElement('details'); wrap.id = 'pregnancy-v2-wrap';
+  const title = document.createElement('summary'); title.textContent = `Pregnancy · 孕期档案 3.2.1 (${h.host.label})`;
+  const panel = document.createElement('div'); panel.id = 'pregnancy-v2-panel';
+  wrap.append(title,panel); target.append(wrap); load();
+  const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
+  on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',enqueueReceived);
+  for (const name of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED']) on(name,reconcile);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true }); else init();
