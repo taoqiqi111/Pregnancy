@@ -163,7 +163,7 @@ function buildDynamicsSVG(currentWeek, model, twinFactor = 1) {
 }
 
 // Global draggable floating orb + quick-glance HUD popover
-export function mountFloatingOrb(s, save, onExternalChange) {
+export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
   ensureState(s);
   let wrap = document.querySelector('#pg-fab-wrap');
   if (!wrap) {
@@ -221,6 +221,7 @@ export function mountFloatingOrb(s, save, onExternalChange) {
         mkBtn('收起', () => { s.ui.fabOpen = false; })
       );
 
+      if (openPanel) actRow.append(mkBtn('完整档案', () => { s.ui.fabOpen = false; openPanel(); }));
       pop.append(topRow, bodyRow, actRow);
       wrap.append(pop);
     }
@@ -261,10 +262,13 @@ export function mountFloatingOrb(s, save, onExternalChange) {
         applyPos();
       }
     });
+    orb.addEventListener('pointercancel', () => { dragging = false; moved = false; save(); });
+    orb.addEventListener('click', ev => { if (ev.detail !== 0) return; if (!p && openPanel) { openPanel(); return; } s.ui.fabOpen = !s.ui.fabOpen; renderOrb(); save(); });
     orb.addEventListener('pointerup', () => {
       if (!dragging) return;
       dragging = false;
       if (!moved) {
+        if (!p && openPanel) { openPanel(); return; }
         s.ui.fabOpen = !s.ui.fabOpen;
         renderOrb();
       }
@@ -367,8 +371,7 @@ export function mount(root, s, save) {
     // Header
     root.append(
       row(
-        el('h2', '孕期档案 · 3.2.1'),
-        el('span', '产科定量 · 自动推演 · 悬浮球', 'pg-badge')
+        el('h2', '孕期档案 · 3.2.2')
       ),
       row(
         button(s.enabled ? '后台注入：开启' : '后台注入：关闭', () => (s.enabled = !s.enabled), s.enabled),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pregnancy · 孕期档案 v3.2.1（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
+  <title>Pregnancy · 孕期档案 v3.2.2（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
   <style>
     :root {
       --SmartThemeBodyColor: #dcdcd2;
@@ -59,7 +59,7 @@
       color: var(--SmartThemeBodyColor);
       cursor: pointer;
     }
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.0.1)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.2.2)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -585,11 +585,67 @@
   margin: 6px 0;
   background: var(--pg-surface-soft);
 }
-  </style>
+  
+/* v3.2.2: compact native entry, viewport-safe modal and mobile layouts */
+.pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
+.pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
+.pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
+.pg-entry-summary::-webkit-details-marker { display:none; }
+.pg-entry-version { font-size:.78em;font-weight:400;opacity:.75;white-space:nowrap; }
+.pg-entry-chevron { margin-inline-start:auto;font-size:.9em;transition:transform .15s ease; }
+.pg-entry-settings[open] .pg-entry-chevron { transform:rotate(180deg); }
+.pg-entry-body { display:grid;gap:9px;padding:10px 4px;min-width:0; }
+.pg-entry-open,.pg-shell-close { color:inherit;font:inherit;background:var(--SmartThemeChatTintColor,#8882);border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:8px;cursor:pointer;text-shadow:none; }
+.pg-entry-open { width:100%;min-height:40px;padding:8px 12px;font-weight:600; }
+.pg-entry-open:hover,.pg-shell-close:hover { background:var(--SmartThemeUserMesBlurTintColor,#8883); }
+.pg-entry-status,.pg-entry-row { border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:8px;padding:9px 10px;overflow-wrap:anywhere; }
+.pg-entry-row { display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer; }
+.pg-entry-row input { margin:0;accent-color:var(--SmartThemeQuoteColor,#888); }
+.pg-entry-help { font-size:.8em;opacity:.8;line-height:1.45; }
+.pg-shell-dialog { position:fixed;inset:0;margin:auto;padding:0;width:min(760px,calc(100% - 20px));max-width:calc(100% - 20px);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#252631));border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:14px;overflow:hidden;z-index:100050; }
+.pg-shell-dialog:not([open]) { display:none!important; }
+.pg-shell-dialog[open] { display:flex;flex-direction:column; }
+.pg-shell-dialog::backdrop { background:rgba(0,0,0,.38); }
+.pg-shell-header { display:flex;align-items:center;gap:8px;min-height:46px;padding:7px 12px;border-bottom:1px solid var(--SmartThemeBorderColor,#8886);flex:none; }
+.pg-shell-header strong { min-width:0;font-size:1em; }
+.pg-shell-close { margin-inline-start:auto;flex:none;width:34px;height:34px;padding:0;font-size:24px;line-height:1; }
+.pg-shell-scroll { min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch; }
+.pg-shell-scroll > .pg-panel { padding:12px; }
+.pg-shell-scroll > .pg-panel > .pg-row:first-child { display:none; }
+.pg-panel { min-width:0;width:100%;box-sizing:border-box;overflow-wrap:anywhere;text-shadow:none; }
+.pg-panel .pg-row > *, .pg-panel .pg-grid > *, .pg-panel .pg-grid-inputs > * { min-width:0;max-width:100%; }
+.pg-panel .pg-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); }
+.pg-panel .pg-grid-inputs { grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); }
+.pg-panel .pg-gallery { grid-template-columns:repeat(auto-fill,minmax(min(100%,128px),1fr)); }
+.pg-panel .pg-ach-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr)); }
+.pg-panel .pg-cal-grid { grid-template-columns:repeat(7,minmax(0,1fr)); }
+.pg-panel .pg-card,.pg-panel .pg-subcard { min-width:0;max-width:100%;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none; }
+.pg-panel .pg-tab { white-space:normal;overflow-wrap:anywhere; }
+.pg-panel svg,.pg-panel canvas,.pg-panel img { max-width:100%; }
+.pg-panel pre { white-space:pre-wrap;overflow-wrap:anywhere; }
+#pg-fab-wrap[hidden] { display:none!important; }
+.pg-fab-orb { touch-action:none; }
+.pg-fab-popover { max-height:min(65dvh,420px);overflow:auto;overscroll-behavior:contain; }
+@media(max-width:560px){
+  .pg-shell-dialog { width:calc(100% - 12px);max-width:calc(100% - 12px);max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);border-radius:12px; }
+  .pg-shell-header { padding:6px 10px; }
+  .pg-shell-scroll > .pg-panel { padding:8px; }
+  .pg-panel .pg-card,.pg-panel .pg-subcard { padding:9px; }
+  .pg-panel .pg-tabs { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px; }
+  .pg-panel .pg-tab { width:100%;min-height:34px;padding:6px 4px;font-size:.84em;border-radius:7px; }
+  .pg-panel .pg-hero-main { flex-basis:100%; }
+  .pg-panel .pg-cal-grid { gap:2px; }
+  .pg-panel .pg-cal-cell { padding:2px;min-height:42px; }
+  .pg-panel .pg-cal-tag { padding:1px; }
+  .pg-panel .pg-row { gap:6px; }
+}
+@media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
+
+</style>
 </head>
 <body>
   <div class="st-sim-bar">
-    <span>🎨 <strong>Pregnancy v3.2.1</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
+    <span>🎨 <strong>Pregnancy v3.2.2</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
     <label>预览模拟酒馆主题：
       <select id="st-theme-sim">
         <option value="st-dark">酒馆默认暗色 (Dark)</option>
@@ -3729,7 +3785,7 @@ function rollbackDeleted(s, chat) {
   return first < 0 ? null : restoreFloorFrame(s, first, s.autoRollback !== false);
 }
 
-// Fictional roleplay state engine v3.2.1. No real-world clinical prediction or diagnosis.
+// Fictional roleplay state engine v3.2.2. No real-world clinical prediction or diagnosis.
 const VERSION = 3;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -4144,7 +4200,7 @@ function buildDynamicsSVG(currentWeek, model, twinFactor = 1) {
 }
 
 // Global draggable floating orb + quick-glance HUD popover
-function mountFloatingOrb(s, save, onExternalChange) {
+function mountFloatingOrb(s, save, onExternalChange, openPanel) {
   ensureState(s);
   let wrap = document.querySelector('#pg-fab-wrap');
   if (!wrap) {
@@ -4202,6 +4258,7 @@ function mountFloatingOrb(s, save, onExternalChange) {
         mkBtn('收起', () => { s.ui.fabOpen = false; })
       );
 
+      if (openPanel) actRow.append(mkBtn('完整档案', () => { s.ui.fabOpen = false; openPanel(); }));
       pop.append(topRow, bodyRow, actRow);
       wrap.append(pop);
     }
@@ -4348,8 +4405,7 @@ function mount(root, s, save) {
     // Header
     root.append(
       row(
-        el('h2', '孕期档案 · 3.2.1'),
-        el('span', '产科定量 · 自动推演 · 悬浮球', 'pg-badge')
+        el('h2', '孕期档案 · 3.2.2')
       ),
       row(
         button(s.enabled ? '后台注入：开启' : '后台注入：关闭', () => (s.enabled = !s.enabled), s.enabled),
@@ -5361,6 +5417,37 @@ function mount(root, s, save) {
   return render;
 }
 
+function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.2.2",initialOrb=true}={}){
+  const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+  const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
+  const wrap=e('details','pg-entry-settings');wrap.id='pregnancy-v2-wrap';
+  const title=e('summary','pg-entry-summary');title.append(e('span',null,'孕期档案'),e('small','pg-entry-version','v'+version),e('i','fa-solid fa-chevron-down pg-entry-chevron'));wrap.append(title);
+  const settings=e('div','pg-entry-body');
+  const openButton=b('打开孕期档案','pg-entry-open');settings.append(openButton);
+  const status=e('div','pg-entry-status','请先进入聊天');settings.append(status);
+  const toggle=e('input');toggle.type='checkbox';toggle.checked=initialOrb;
+  const label=e('label','pg-entry-row');label.append(e('span',null,'显示悬浮球'),toggle);
+  settings.append(label,e('small','pg-entry-help','也可从输入框旁的魔法棒菜单打开。'));wrap.append(settings);target.append(wrap);
+  const dialog=e('dialog','pg-shell-dialog');dialog.id='pregnancy-v2-dialog';dialog.setAttribute('aria-labelledby','pg-shell-title');
+  const header=e('header','pg-shell-header'), heading=e('strong',null,'孕期档案');heading.id='pg-shell-title';
+  const close=b('×','pg-shell-close');close.setAttribute('aria-label','关闭孕期档案');
+  header.append(heading,e('small','pg-entry-version','v'+version),close);
+  const scroll=e('div','pg-shell-scroll'),panel=e('div');panel.id='pregnancy-v2-panel';scroll.append(panel);dialog.append(header,scroll);document.body.append(dialog);
+  let opener=null;
+  const isOpen=()=>dialog.hasAttribute('open');
+  const closeDialog=()=>{if(!isOpen())return;if(typeof dialog.close==='function'){try{dialog.close()}catch{dialog.removeAttribute('open')}}else dialog.removeAttribute('open');if(opener?.isConnected)opener.focus?.({preventScroll:true})};
+  const openDialog=()=>{if(isOpen())return;opener=document.activeElement;if(typeof dialog.showModal==='function'){try{dialog.showModal()}catch{dialog.setAttribute('open','')}}else{dialog.setAttribute('open','');dialog.setAttribute('aria-modal','true')};onOpen?.();close.focus?.({preventScroll:true})};
+  openButton.addEventListener('click',openDialog);
+  close.addEventListener('click',closeDialog);
+  dialog.addEventListener('click',ev=>{if(ev.target!==dialog)return;const r=dialog.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)closeDialog()});
+  dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();closeDialog()}});
+  toggle.addEventListener('change',()=>onOrbChange?.(toggle.checked));
+  const ensureMenu=()=>{const menu=document.getElementById('extensionsMenu');if(!menu)return false;if(menu.querySelector('#pregnancy-wand-entry'))return true;const item=e('div','list-group-item flex-container flexGap5 interactable');item.id='pregnancy-wand-entry';item.tabIndex=0;item.setAttribute('role','button');item.setAttribute('aria-haspopup','dialog');item.append(e('div','fa-solid fa-person-pregnant extensionsMenuExtensionButton'),e('span',null,'孕期档案'));item.addEventListener('click',openDialog);item.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openDialog()}});menu.append(item);return true};
+  ensureMenu();
+  if(typeof MutationObserver==='function'){const observer=new MutationObserver(records=>{if(records.some(r=>r.target?.id==='extensionsMenu'||Array.from(r.addedNodes||[]).some(n=>n.nodeType===1&&(n.id==='extensionsMenu'||n.querySelector?.('#extensionsMenu')))))ensureMenu()});observer.observe(document.body,{childList:true,subtree:true})}
+  return {panel,scroll,open:openDialog,close:closeDialog,isOpen,setStatus:text=>{status.textContent=text},setOrbVisible:value=>{toggle.checked=!!value}};
+}
+
 let state;
 try {
   state = ensureState(JSON.parse(localStorage.getItem('pregnancy-preview-v31')) || fresh());
@@ -5383,8 +5470,14 @@ const saveLocal = () => {
   } catch {}
   renderFab?.();
 };
-renderMain = mount(document.getElementById('app'), state, saveLocal);
-renderFab = mountFloatingOrb(state, saveLocal, () => renderMain?.());
+const previewApp=document.getElementById('app');
+const previewWand=document.createElement('div'); previewWand.id='extensionsMenu'; previewWand.className='pg-entry-body'; previewApp.append(previewWand);
+let previewOrb=true;
+try{previewOrb=localStorage.getItem('pregnancy:preview-orb')!=='0'}catch{}
+const previewEntry=makePregnancyEntry(previewApp,{initialOrb:previewOrb,onOpen:()=>{if(!renderMain)renderMain=mount(previewEntry.panel,state,saveLocal);else renderMain();},onOrbChange:value=>{previewOrb=value;try{localStorage.setItem('pregnancy:preview-orb',value?'1':'0')}catch{}const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value;}});
+previewEntry.setStatus('独立预览 · 示例角色');
+renderFab = mountFloatingOrb(state, saveLocal, () => renderMain?.(),()=>previewEntry.open());
+document.getElementById('pg-fab-wrap').hidden=!previewOrb;
 
 const themeSelect = document.getElementById('st-theme-sim');
 function applySimTheme(key) {

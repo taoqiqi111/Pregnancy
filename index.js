@@ -3,10 +3,19 @@ import { mount, mountFloatingOrb } from './ui.js';
 import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
 import { runJudgePipeline } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
+import { makePregnancyEntry } from './entry-ui.js';
 
 const KEY = 'pregnancy_v2';
 let current = null, render = null, renderFab = null, lastPrompt = null;
 let generation = 0, queue = Promise.resolve(), pending = null;
+let entry = null, panelRender = null, panelDirty = true;
+let orbVisible = true;
+try { orbVisible = localStorage.getItem('pregnancy:orb-visible') !== '0'; } catch {}
+function updateEntryStatus() { if (!entry) return; const p = current?.profiles?.find(x=>x.id===current.active); entry.setStatus(!current?'请先进入聊天':(current.enabled?'后台注入：开启':'后台注入：关闭')+' · '+(p?p.name:'尚未建立角色')); }
+function refreshOrbVisibility() { const orb=document.getElementById('pg-fab-wrap'); if(orb) orb.hidden=!orbVisible; }
+function setOrbVisible(value) { orbVisible=!!value; try{localStorage.setItem('pregnancy:orb-visible',orbVisible?'1':'0')}catch{} if(!orbVisible && current?.ui){current.ui.fabOpen=false;save(current,false)} if(orbVisible) renderFab?.(); refreshOrbVisibility(); }
+function refreshPanel(){panelDirty=true;if(!entry?.isOpen())return;const top=entry.scroll.scrollTop;if(!current){entry.panel.textContent='请先打开或创建一个聊天，再建立孕期档案。';panelDirty=false;return}if(!panelRender){const s=current;panelRender=mount(entry.panel,s,()=>save(s));}else panelRender();entry.scroll.scrollTop=top;panelDirty=false;}
+function openPanel(){entry?.open();}
 const clone = value => JSON.parse(JSON.stringify(value));
 const actions = { advanceDays: advance, applyConception: applyConceptionResult, advanceLabor: nextLabor };
 function sameHost(h, s = current) { return !!(h.available && s && s === current && h.chatMetadata?.[KEY] === s); }
@@ -21,26 +30,27 @@ function save(s = current, refreshOrb = true) {
   const h = getHostContext();
   if (!sameHost(h, s)) return;
   syncAchievements(s); apply(h); safeCall(h.saveMetadata);
-  if (refreshOrb) renderFab?.();
+  if (refreshOrb && orbVisible) renderFab?.();
+  refreshOrbVisibility(); updateEntryStatus();
 }
 function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); }
 function load() {
   invalidate();
   const h = getHostContext();
-  const panel = document.querySelector('#pregnancy-v2-panel');
-  current = null; render = null; renderFab = null; lastPrompt = null;
+  const panel = entry?.panel;
+  current = null; render = refreshPanel; renderFab = null; panelRender = null; panelDirty = true; lastPrompt = null;
   if (h.available) h.setExtensionPrompt(KEY, '', 1, 0, false);
   if (!h.available || !h.chatMetadata) {
-    panel?.replaceChildren(); document.querySelector('#pg-fab-wrap')?.remove(); return;
+    panel?.replaceChildren(); document.querySelector('#pg-fab-wrap')?.remove(); updateEntryStatus(); refreshPanel(); return;
   }
   current = ensureState(h.chatMetadata[KEY] ??= fresh());
   h.chatMetadata[KEY] = current;
   const s = current;
   if (Array.isArray(h.chat)) rollbackDeleted(s, h.chat);
   const saveBound = () => save(s);
-  if (panel) render = mount(panel, s, saveBound);
-  renderFab = mountFloatingOrb(s, saveBound, () => { if (sameHost(getHostContext(), s)) render?.(); });
-  save(s, false);
+  panel?.replaceChildren();
+  renderFab = mountFloatingOrb(s, saveBound, () => { if (sameHost(getHostContext(), s)) render?.(); }, openPanel);
+  refreshOrbVisibility(); save(s, false); refreshPanel();
 }
 function reconcile() {
   const h = getHostContext();
@@ -97,10 +107,8 @@ function enqueueReceived(id) {
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || !target || document.getElementById('pregnancy-v2-wrap')) return;
-  const wrap = document.createElement('details'); wrap.id = 'pregnancy-v2-wrap';
-  const title = document.createElement('summary'); title.textContent = `Pregnancy · 孕期档案 3.2.1 (${h.host.label})`;
-  const panel = document.createElement('div'); panel.id = 'pregnancy-v2-panel';
-  wrap.append(title,panel); target.append(wrap); load();
+  entry = makePregnancyEntry(target,{version:'3.2.2',initialOrb:orbVisible,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible});
+  load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
   on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',enqueueReceived);
   for (const name of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED']) on(name,reconcile);
