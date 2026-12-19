@@ -18,6 +18,32 @@ export function setJudgeKey(ch,value) {
   try { if(v) globalThis.localStorage?.setItem(k,v); else globalThis.localStorage?.removeItem(k); } catch {}
   delete ch.apiKey;
 }
+export function judgeEndpoint(raw,kind='chat'){
+ const u=new URL(String(raw||'').trim());
+ if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('请输入有效的 HTTP/HTTPS API 地址');
+ let p=u.pathname.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');
+ if(!p||p==='/')p='/v1';
+ u.pathname=p+(kind==='models'?'/models':'/chat/completions');u.hash='';return u.toString();
+}
+export async function fetchJudgeModels(ch,{fetcher=globalThis.fetch,signal}={}){
+ const url=judgeEndpoint(ch.endpoint,'models'),key=getJudgeKey(ch),controller=new AbortController();
+ const abort=()=>controller.abort();
+ if(signal?.aborted)throw Error('请求已取消');
+ signal?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,20000);
+ try{
+ const res=await fetcher(url,{method:'GET',headers:key?{Authorization:'Bearer '+key}:{},signal:controller.signal,redirect:'error'});
+ if(!res.ok)throw Error('HTTP '+res.status+({401:'：请检查 API Key',403:'：访问权限不足',404:'：接口不提供模型列表或 API 路径错误',429:'：请求频率受限'}[res.status]||''));
+ const data=await res.json();
+ const list=Array.isArray(data)?data:Array.isArray(data?.data)?data.data:Array.isArray(data?.models)?data.models:null;
+ if(!list)throw Error('接口没有返回兼容的模型列表');
+ const models=[...new Set(list.map(x=>typeof x==='string'?x:x?.id||x?.name).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))].sort();
+ if(!models.length)throw Error('接口返回空模型列表');
+ return models;
+ }catch(e){if(controller.signal.aborted)throw Error('模型请求超时或取消');if(e instanceof TypeError)throw Error('网络请求失败：检查地址、浏览器 CORS 或 HTTPS 混合内容限制');throw e}
+ finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
+}
+
 export function createJudgeConfig() {
   return {
     autoRun: false,
@@ -181,7 +207,7 @@ export async function runJudgePipeline({
         }
         const timeout = AbortSignal.timeout(60000);
         const requestSignal = signal ? AbortSignal.any([signal,timeout]) : timeout;
-        const res = await fetch(ch.endpoint, {
+        const res = await fetch(judgeEndpoint(ch.endpoint), {
           signal:requestSignal,
           method: 'POST',
           headers: {

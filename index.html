@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pregnancy · 孕期档案 v3.3.0（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
+  <title>Pregnancy · 孕期档案 v3.3.1（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
   <style>
     :root {
       --SmartThemeBodyColor: #dcdcd2;
@@ -59,7 +59,7 @@
       color: var(--SmartThemeBodyColor);
       cursor: pointer;
     }
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.0)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.1)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -586,7 +586,7 @@
   background: var(--pg-surface-soft);
 }
   
-/* v3.3.0: compact native entry, viewport-safe modal and mobile layouts */
+/* v3.3.1: compact native entry, viewport-safe modal and mobile layouts */
 .pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
 .pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
 .pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
@@ -642,7 +642,7 @@
 @media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
 
 
-/* 3.3.0 — compact, flat workspace; local theme tokens only */
+/* 3.3.1 — compact, flat workspace; local theme tokens only */
 .pg-shell-dialog {width:min(940px,calc(100% - 20px));height:min(800px,calc(100dvh - 20px));background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));}
 .pg-shell-dialog,.pg-shell-dialog *,.pg-entry-settings,.pg-entry-settings *{text-shadow:none!important;-webkit-text-stroke-width:0!important}
 .pg-shell-dialog,.pg-panel{font-size:14px;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -711,7 +711,7 @@
 </head>
 <body>
   <div class="st-sim-bar">
-    <span>🎨 <strong>Pregnancy v3.3.0</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
+    <span>🎨 <strong>Pregnancy v3.3.1</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
     <label>预览模拟酒馆主题：
       <select id="st-theme-sim">
         <option value="st-dark">酒馆默认暗色 (Dark)</option>
@@ -3232,6 +3232,32 @@ function setJudgeKey(ch,value) {
   try { if(v) globalThis.localStorage?.setItem(k,v); else globalThis.localStorage?.removeItem(k); } catch {}
   delete ch.apiKey;
 }
+function judgeEndpoint(raw,kind='chat'){
+ const u=new URL(String(raw||'').trim());
+ if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('请输入有效的 HTTP/HTTPS API 地址');
+ let p=u.pathname.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');
+ if(!p||p==='/')p='/v1';
+ u.pathname=p+(kind==='models'?'/models':'/chat/completions');u.hash='';return u.toString();
+}
+async function fetchJudgeModels(ch,{fetcher=globalThis.fetch,signal}={}){
+ const url=judgeEndpoint(ch.endpoint,'models'),key=getJudgeKey(ch),controller=new AbortController();
+ const abort=()=>controller.abort();
+ if(signal?.aborted)throw Error('请求已取消');
+ signal?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,20000);
+ try{
+ const res=await fetcher(url,{method:'GET',headers:key?{Authorization:'Bearer '+key}:{},signal:controller.signal,redirect:'error'});
+ if(!res.ok)throw Error('HTTP '+res.status+({401:'：请检查 API Key',403:'：访问权限不足',404:'：接口不提供模型列表或 API 路径错误',429:'：请求频率受限'}[res.status]||''));
+ const data=await res.json();
+ const list=Array.isArray(data)?data:Array.isArray(data?.data)?data.data:Array.isArray(data?.models)?data.models:null;
+ if(!list)throw Error('接口没有返回兼容的模型列表');
+ const models=[...new Set(list.map(x=>typeof x==='string'?x:x?.id||x?.name).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim()))].sort();
+ if(!models.length)throw Error('接口返回空模型列表');
+ return models;
+ }catch(e){if(controller.signal.aborted)throw Error('模型请求超时或取消');if(e instanceof TypeError)throw Error('网络请求失败：检查地址、浏览器 CORS 或 HTTPS 混合内容限制');throw e}
+ finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
+}
+
 function createJudgeConfig() {
   return {
     autoRun: false,
@@ -3395,7 +3421,7 @@ async function runJudgePipeline({
         }
         const timeout = AbortSignal.timeout(60000);
         const requestSignal = signal ? AbortSignal.any([signal,timeout]) : timeout;
-        const res = await fetch(ch.endpoint, {
+        const res = await fetch(judgeEndpoint(ch.endpoint), {
           signal:requestSignal,
           method: 'POST',
           headers: {
@@ -3851,7 +3877,7 @@ function rollbackDeleted(s, chat) {
   return first < 0 ? null : restoreFloorFrame(s, first, s.autoRollback !== false);
 }
 
-// Fictional roleplay state engine v3.3.0. No real-world clinical prediction or diagnosis.
+// Fictional roleplay state engine v3.3.1. No real-world clinical prediction or diagnosis.
 const VERSION = 3;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -4391,6 +4417,7 @@ function mount(root, s, save) {
   let simReplyText = '次日清晨，她用早孕试纸测出清晰两条杠，去医院做B超确认怀孕。';
   let loadedSources = null;
   let simulationBusy = false;
+  const modelLists = new Map();
 
   function showToast(msg) {
     toastText = msg;
@@ -4896,16 +4923,38 @@ function mount(root, s, save) {
       );
       jCard.append(chBar);
 
-      const chGrid = el('div', null, 'pg-grid-inputs');
+      const chGrid = el('div', null, 'pg-grid-inputs');chGrid.style.gridTemplateColumns='minmax(0,1fr)';
       chGrid.append(
         field('渠道名称', ch.name, v => (ch.name = v.trim() || ch.name)),
-        field('API Endpoint', ch.endpoint, v => {ch.endpoint = v.trim()}, 'text', '', true),
+        field('API 地址（Base URL 或完整接口）', ch.endpoint, v => {ch.endpoint = v.trim()}, 'text', 'https://example.com/v1', false),
         field('API Key（仅本浏览器保存）', getJudgeKey(ch), v => setJudgeKey(ch,v), 'password', 'sk-...'),
-        field('模型名', ch.model, v => (ch.model = v.trim())),
+        field('模型名（可手动输入）', ch.model, v => (ch.model = v.trim())),
         field('Temperature', ch.temperature, v => (ch.temperature = Number(v) || 0.2), 'number'),
         field('Max Tokens', ch.maxTokens, v => (ch.maxTokens = Number(v) || 600), 'number')
       );
       jCard.append(chGrid);
+      const modelRow=el('div',null,'pg-model-tools');
+      modelRow.style.cssText='display:grid;gap:8px;margin:10px 0;min-width:0';
+      const loadModels=el('button','拉取模型列表','pg-btn-primary');loadModels.type='button';
+      const modelStatus=el('small','支持 OpenAI 兼容 /models 接口；也可手填模型名。');modelStatus.setAttribute('role','status');
+      const modelSelect=el('select');modelSelect.style.width='100%';modelSelect.setAttribute('aria-label','选择模型');
+      const cacheKey=()=>JSON.stringify([ch.id,ch.endpoint,getJudgeKey(ch)]);
+      function showModels(list){
+        modelSelect.replaceChildren();
+        const placeholder=el('option','请选择模型');placeholder.value='';modelSelect.append(placeholder);
+        for(const name of list){const opt=el('option',name);opt.value=name;modelSelect.append(opt)}
+        modelSelect.value=list.includes(ch.model)?ch.model:'';
+        modelSelect.style.display=list.length?'':'none';
+      }
+      showModels(modelLists.get(cacheKey())||[]);
+      modelSelect.onchange=()=>{if(!modelSelect.value)return;ch.model=modelSelect.value;save();render()};
+      loadModels.onclick=async()=>{
+        const token=cacheKey();loadModels.disabled=true;modelStatus.textContent='正在拉取…';
+        try{const list=await fetchJudgeModels(ch);if(!root.contains(loadModels)||token!==cacheKey())return;modelLists.set(token,list);showModels(list);modelStatus.textContent='已获取 '+list.length+' 个模型，请选择。'}
+        catch(e){if(root.contains(loadModels))modelStatus.textContent=String(e?.message||e)}
+        finally{loadModels.disabled=false}
+      };
+      modelRow.append(loadModels,modelSelect,modelStatus);jCard.append(modelRow);
 
       if (judge.lastSummary) {
         jCard.append(el('div', `最近推演摘要（${judge.lastRunAt || '刚刚'}）：${judge.lastSummary}`, 'pg-ok'));
@@ -5463,7 +5512,7 @@ function mount(root, s, save) {
   return render;
 }
 
-function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.0",initialOrb=true}={}){
+function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.1",initialOrb=true}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const wrap=e('details','pg-entry-settings');wrap.id='pregnancy-v2-wrap';

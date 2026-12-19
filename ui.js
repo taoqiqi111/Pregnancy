@@ -35,7 +35,7 @@ import {
 import {
   ensureJudgeConfig,
   getActiveChannel,
-  getJudgeKey, setJudgeKey,
+  getJudgeKey, setJudgeKey, fetchJudgeModels,
   runJudgePipeline
 } from './judge-api.js';
 import {
@@ -291,6 +291,7 @@ export function mount(root, s, save) {
   let simReplyText = '次日清晨，她用早孕试纸测出清晰两条杠，去医院做B超确认怀孕。';
   let loadedSources = null;
   let simulationBusy = false;
+  const modelLists = new Map();
 
   function showToast(msg) {
     toastText = msg;
@@ -796,16 +797,38 @@ export function mount(root, s, save) {
       );
       jCard.append(chBar);
 
-      const chGrid = el('div', null, 'pg-grid-inputs');
+      const chGrid = el('div', null, 'pg-grid-inputs');chGrid.style.gridTemplateColumns='minmax(0,1fr)';
       chGrid.append(
         field('渠道名称', ch.name, v => (ch.name = v.trim() || ch.name)),
-        field('API Endpoint', ch.endpoint, v => {ch.endpoint = v.trim()}, 'text', '', true),
+        field('API 地址（Base URL 或完整接口）', ch.endpoint, v => {ch.endpoint = v.trim()}, 'text', 'https://example.com/v1', false),
         field('API Key（仅本浏览器保存）', getJudgeKey(ch), v => setJudgeKey(ch,v), 'password', 'sk-...'),
-        field('模型名', ch.model, v => (ch.model = v.trim())),
+        field('模型名（可手动输入）', ch.model, v => (ch.model = v.trim())),
         field('Temperature', ch.temperature, v => (ch.temperature = Number(v) || 0.2), 'number'),
         field('Max Tokens', ch.maxTokens, v => (ch.maxTokens = Number(v) || 600), 'number')
       );
       jCard.append(chGrid);
+      const modelRow=el('div',null,'pg-model-tools');
+      modelRow.style.cssText='display:grid;gap:8px;margin:10px 0;min-width:0';
+      const loadModels=el('button','拉取模型列表','pg-btn-primary');loadModels.type='button';
+      const modelStatus=el('small','支持 OpenAI 兼容 /models 接口；也可手填模型名。');modelStatus.setAttribute('role','status');
+      const modelSelect=el('select');modelSelect.style.width='100%';modelSelect.setAttribute('aria-label','选择模型');
+      const cacheKey=()=>JSON.stringify([ch.id,ch.endpoint,getJudgeKey(ch)]);
+      function showModels(list){
+        modelSelect.replaceChildren();
+        const placeholder=el('option','请选择模型');placeholder.value='';modelSelect.append(placeholder);
+        for(const name of list){const opt=el('option',name);opt.value=name;modelSelect.append(opt)}
+        modelSelect.value=list.includes(ch.model)?ch.model:'';
+        modelSelect.style.display=list.length?'':'none';
+      }
+      showModels(modelLists.get(cacheKey())||[]);
+      modelSelect.onchange=()=>{if(!modelSelect.value)return;ch.model=modelSelect.value;save();render()};
+      loadModels.onclick=async()=>{
+        const token=cacheKey();loadModels.disabled=true;modelStatus.textContent='正在拉取…';
+        try{const list=await fetchJudgeModels(ch);if(!root.contains(loadModels)||token!==cacheKey())return;modelLists.set(token,list);showModels(list);modelStatus.textContent='已获取 '+list.length+' 个模型，请选择。'}
+        catch(e){if(root.contains(loadModels))modelStatus.textContent=String(e?.message||e)}
+        finally{loadModels.disabled=false}
+      };
+      modelRow.append(loadModels,modelSelect,modelStatus);jCard.append(modelRow);
 
       if (judge.lastSummary) {
         jCard.append(el('div', `最近推演摘要（${judge.lastRunAt || '刚刚'}）：${judge.lastSummary}`, 'pg-ok'));
