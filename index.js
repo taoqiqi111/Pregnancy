@@ -9,12 +9,14 @@ const KEY = 'pregnancy_v2';
 let current = null, render = null, renderFab = null, lastPrompt = null;
 let generation = 0, queue = Promise.resolve(), pending = null;
 let entry = null, panelRender = null, panelDirty = true;
-let orbVisible = true;
+let orbVisible = true, pluginEnabled = true;
+try { pluginEnabled = localStorage.getItem('pregnancy:plugin-enabled') !== '0'; } catch {}
+function setPluginEnabled(value){pluginEnabled=!!value;try{localStorage.setItem('pregnancy:plugin-enabled',pluginEnabled?'1':'0')}catch{}invalidate();entry?.setEnabled(pluginEnabled);if(!pluginEnabled){panelRender=null;entry?.panel.replaceChildren();}else if(current){const h=getHostContext();if(sameHost(h)&&Array.isArray(h.chat)){rollbackDeleted(current,h.chat);safeCall(h.saveMetadata);}}apply();refreshOrbVisibility();updateEntryStatus();refreshPanel();}
 try { orbVisible = localStorage.getItem('pregnancy:orb-visible') !== '0'; } catch {}
-function updateEntryStatus() { if (!entry) return; const p = current?.profiles?.find(x=>x.id===current.active); entry.setStatus(!current?'请先进入聊天':(current.enabled?'后台注入：开启':'后台注入：关闭')+' · '+(p?p.name:'尚未建立角色')); }
-function refreshOrbVisibility() { const orb=document.getElementById('pg-fab-wrap'); if(orb) orb.hidden=!orbVisible; }
+function updateEntryStatus() { if (!entry) return; const p = current?.profiles?.find(x=>x.id===current.active); entry.setStatus(!pluginEnabled?'插件已停用':!current?'请先进入聊天':(current.enabled?'后台注入：开启':'后台注入：关闭')+' · '+(p?p.name:'尚未建立角色')); }
+function refreshOrbVisibility() { const orb=document.getElementById('pg-fab-wrap'); if(orb) orb.hidden=!orbVisible||!pluginEnabled; }
 function setOrbVisible(value) { orbVisible=!!value; try{localStorage.setItem('pregnancy:orb-visible',orbVisible?'1':'0')}catch{} if(!orbVisible && current?.ui){current.ui.fabOpen=false;save(current,false)} if(orbVisible) renderFab?.(); refreshOrbVisibility(); }
-function refreshPanel(){panelDirty=true;if(!entry?.isOpen())return;const top=entry.scroll.scrollTop;if(!current){entry.panel.textContent='请先打开或创建一个聊天，再建立孕期档案。';panelDirty=false;return}if(!panelRender){const s=current;panelRender=mount(entry.panel,s,()=>save(s));}else panelRender();entry.scroll.scrollTop=top;panelDirty=false;}
+function refreshPanel(){panelDirty=true;if(!entry?.isOpen())return;const top=entry.scroll.scrollTop;if(!pluginEnabled){entry.panel.textContent='插件已停用，原有档案保留。开启后继续使用。';panelDirty=false;return}if(!current){entry.panel.textContent='请先打开或创建一个聊天，再建立孕期档案。';panelDirty=false;return}if(!panelRender){const s=current;panelRender=mount(entry.panel,s,()=>save(s));}else panelRender();entry.scroll.scrollTop=top;panelDirty=false;}
 function openPanel(){entry?.open();}
 const clone = value => JSON.parse(JSON.stringify(value));
 const actions = { advanceDays: advance, applyConception: applyConceptionResult, advanceLabor: nextLabor };
@@ -23,14 +25,14 @@ function reportError(e) { console.warn('[Pregnancy]', e); }
 function safeCall(fn) { try { Promise.resolve(fn()).catch(reportError); } catch (e) { reportError(e); } }
 function apply(h = getHostContext()) {
   if (!sameHost(h)) return;
-  const value = prompt(current);
+  const value = pluginEnabled ? prompt(current) : '';
   if (lastPrompt !== value) { h.setExtensionPrompt(KEY, value, 1, 0, false); lastPrompt = value; }
 }
 function save(s = current, refreshOrb = true) {
   const h = getHostContext();
   if (!sameHost(h, s)) return;
   syncAchievements(s); apply(h); safeCall(h.saveMetadata);
-  if (refreshOrb && orbVisible) renderFab?.();
+  if (refreshOrb && orbVisible && pluginEnabled) renderFab?.();
   refreshOrbVisibility(); updateEntryStatus();
 }
 function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); }
@@ -46,7 +48,7 @@ function load() {
   current = ensureState(h.chatMetadata[KEY] ??= fresh());
   h.chatMetadata[KEY] = current;
   const s = current;
-  if (Array.isArray(h.chat)) rollbackDeleted(s, h.chat);
+  if (pluginEnabled && Array.isArray(h.chat)) rollbackDeleted(s, h.chat);
   const saveBound = () => save(s);
   panel?.replaceChildren();
   renderFab = mountFloatingOrb(s, saveBound, () => { if (sameHost(getHostContext(), s)) render?.(); }, openPanel);
@@ -54,7 +56,7 @@ function load() {
 }
 function reconcile() {
   const h = getHostContext();
-  if (!sameHost(h) || !Array.isArray(h.chat)) return;
+  if (!pluginEnabled || !sameHost(h) || !Array.isArray(h.chat)) return;
   const result = rollbackDeleted(current, h.chat);
   if (!result) return;
   invalidate(); save(); render?.();
@@ -62,7 +64,7 @@ function reconcile() {
 }
 function enqueueReceived(id) {
   const h = getHostContext();
-  if (!sameHost(h) || !Array.isArray(h.chat) || !current.enabled) return;
+  if (!pluginEnabled || !sameHost(h) || !Array.isArray(h.chat) || !current.enabled) return;
   reconcile();
   const s = current, epoch = generation, index = Number(id), m = h.chat[index];
   if (!m || m.is_user || m.is_system) return;
@@ -70,7 +72,7 @@ function enqueueReceived(id) {
   safeCall(h.saveChat);
   const live = () => {
     const hh = getHostContext();
-    if (generation !== epoch || !sameHost(hh, s) || !s.enabled) return null;
+    if (!pluginEnabled || generation !== epoch || !sameHost(hh, s) || !s.enabled) return null;
     const i = hh.chat?.findIndex(x => floorId(x) === fid) ?? -1;
     const mm = hh.chat?.[i];
     return i >= 0 && String(mm?.mes || '') === text && (mm?.swipe_id ?? 0) === swipe ? {h:hh,i} : null;
@@ -106,8 +108,9 @@ function enqueueReceived(id) {
 }
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
-  if (!h.available || !target || document.getElementById('pregnancy-v2-wrap')) return;
-  entry = makePregnancyEntry(target,{version:'3.3.1',initialOrb:orbVisible,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible});
+  if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
+  entry = makePregnancyEntry(target,{version:'3.3.2',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible});
+  entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
   on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',enqueueReceived);

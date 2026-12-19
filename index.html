@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pregnancy · 孕期档案 v3.3.1（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
+  <title>Pregnancy · 孕期档案 v3.3.2（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
   <style>
     :root {
       --SmartThemeBodyColor: #dcdcd2;
@@ -59,7 +59,7 @@
       color: var(--SmartThemeBodyColor);
       cursor: pointer;
     }
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.1)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.2)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -586,7 +586,7 @@
   background: var(--pg-surface-soft);
 }
   
-/* v3.3.1: compact native entry, viewport-safe modal and mobile layouts */
+/* v3.3.2: compact native entry, viewport-safe modal and mobile layouts */
 .pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
 .pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
 .pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
@@ -642,7 +642,7 @@
 @media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
 
 
-/* 3.3.1 — compact, flat workspace; local theme tokens only */
+/* 3.3.2 — compact, flat workspace; local theme tokens only */
 .pg-shell-dialog {width:min(940px,calc(100% - 20px));height:min(800px,calc(100dvh - 20px));background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));}
 .pg-shell-dialog,.pg-shell-dialog *,.pg-entry-settings,.pg-entry-settings *{text-shadow:none!important;-webkit-text-stroke-width:0!important}
 .pg-shell-dialog,.pg-panel{font-size:14px;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -707,11 +707,14 @@
  .pg-primary-value strong{font-size:22px}
 }
 
+
+.pg-shell-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:8px 14px;border-bottom:1px solid var(--SmartThemeBorderColor,#8886);font-size:13px;flex:none}.pg-shell-controls label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0}.pg-shell-controls input{accent-color:var(--SmartThemeQuoteColor,#777)}.pg-shell-controls .pg-entry-status{border:0;padding:0;flex:1;min-width:100px;font-size:12px;text-align:right}.pg-shell-master input{appearance:none;width:32px;height:18px;border-radius:12px;background:#8888;position:relative;cursor:pointer;margin:0}.pg-shell-master input:checked{background:var(--SmartThemeQuoteColor,#555)}.pg-shell-master input:before{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:white;left:2px;top:2px}.pg-shell-master input:checked:before{left:16px}#pregnancy-v2-panel:not(.pg-panel){padding:16px}
+
 </style>
 </head>
 <body>
   <div class="st-sim-bar">
-    <span>🎨 <strong>Pregnancy v3.3.1</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
+    <span>🎨 <strong>Pregnancy v3.3.2</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
     <label>预览模拟酒馆主题：
       <select id="st-theme-sim">
         <option value="st-dark">酒馆默认暗色 (Dark)</option>
@@ -3877,7 +3880,7 @@ function rollbackDeleted(s, chat) {
   return first < 0 ? null : restoreFloorFrame(s, first, s.autoRollback !== false);
 }
 
-// Fictional roleplay state engine v3.3.1. No real-world clinical prediction or diagnosis.
+// Fictional roleplay state engine v3.3.2. No real-world clinical prediction or diagnosis.
 const VERSION = 3;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -5512,27 +5515,25 @@ function mount(root, s, save) {
   return render;
 }
 
-function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.1",initialOrb=true}={}){
+function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.2",initialOrb=true,initialEnabled=true,onEnabledChange}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
-  const wrap=e('details','pg-entry-settings');wrap.id='pregnancy-v2-wrap';
-  const title=e('summary','pg-entry-summary');title.append(e('span',null,'孕期档案'),e('small','pg-entry-version','v'+version),e('i','fa-solid fa-chevron-down pg-entry-chevron'));wrap.append(title);
-  const settings=e('div','pg-entry-body');
-  const openButton=b('打开孕期档案','pg-entry-open');settings.append(openButton);
-  const status=e('div','pg-entry-status','请先进入聊天');settings.append(status);
+  const status=e('small','pg-entry-status','请先进入聊天');
   const toggle=e('input');toggle.type='checkbox';toggle.checked=initialOrb;
-  const label=e('label','pg-entry-row');label.append(e('span',null,'显示悬浮球'),toggle);
-  settings.append(label,e('small','pg-entry-help','也可从输入框旁的魔法棒菜单打开。'));wrap.append(settings);target.append(wrap);
+  const label=e('label','pg-shell-orb-label');label.append(toggle,e('span',null,'悬浮球'));
+  const enabled=e('input');enabled.type='checkbox';enabled.checked=initialEnabled;enabled.setAttribute('role','switch');
+  const enabledLabel=e('label','pg-shell-master');enabledLabel.append(enabled,e('span',null,'插件启用'));
   const dialog=e('dialog','pg-shell-dialog');dialog.id='pregnancy-v2-dialog';dialog.setAttribute('aria-labelledby','pg-shell-title');
   const header=e('header','pg-shell-header'), heading=e('strong',null,'孕期档案');heading.id='pg-shell-title';
   const close=b('×','pg-shell-close');close.setAttribute('aria-label','关闭孕期档案');
-  header.append(heading,e('small','pg-entry-version','v'+version),close);
-  const scroll=e('div','pg-shell-scroll'),panel=e('div');panel.id='pregnancy-v2-panel';scroll.append(panel);dialog.append(header,scroll);document.body.append(dialog);
+  header.append(heading,e('small','pg-entry-version','v'+version),close); const controls=e('div','pg-shell-controls');controls.append(enabledLabel,label,status);
+  const scroll=e('div','pg-shell-scroll'),panel=e('div');panel.id='pregnancy-v2-panel';scroll.append(panel);dialog.append(header,controls,scroll);document.body.append(dialog);
   let opener=null;
   const isOpen=()=>dialog.hasAttribute('open');
   const closeDialog=()=>{if(!isOpen())return;if(typeof dialog.close==='function'){try{dialog.close()}catch{dialog.removeAttribute('open')}}else dialog.removeAttribute('open');if(opener?.isConnected)opener.focus?.({preventScroll:true})};
   const openDialog=()=>{if(isOpen())return;opener=document.activeElement;if(typeof dialog.showModal==='function'){try{dialog.showModal()}catch{dialog.setAttribute('open','')}}else{dialog.setAttribute('open','');dialog.setAttribute('aria-modal','true')};onOpen?.();close.focus?.({preventScroll:true})};
-  openButton.addEventListener('click',openDialog);
+  target?.querySelector('#pregnancy-v2-wrap')?.remove();
+  enabled.addEventListener('change',()=>onEnabledChange?.(enabled.checked));
   close.addEventListener('click',closeDialog);
   dialog.addEventListener('click',ev=>{if(ev.target!==dialog)return;const r=dialog.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)closeDialog()});
   dialog.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();closeDialog()}});
@@ -5540,8 +5541,10 @@ function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.1",initialOr
   const ensureMenu=()=>{const menu=document.getElementById('extensionsMenu');if(!menu)return false;if(menu.querySelector('#pregnancy-wand-entry'))return true;const item=e('div','list-group-item flex-container flexGap5 interactable');item.id='pregnancy-wand-entry';item.tabIndex=0;item.setAttribute('role','button');item.setAttribute('aria-haspopup','dialog');item.append(e('div','fa-solid fa-person-pregnant extensionsMenuExtensionButton'),e('span',null,'孕期档案'));item.addEventListener('click',openDialog);item.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openDialog()}});menu.append(item);return true};
   ensureMenu();
   if(typeof MutationObserver==='function'){const observer=new MutationObserver(records=>{if(records.some(r=>r.target?.id==='extensionsMenu'||Array.from(r.addedNodes||[]).some(n=>n.nodeType===1&&(n.id==='extensionsMenu'||n.querySelector?.('#extensionsMenu')))))ensureMenu()});observer.observe(document.body,{childList:true,subtree:true})}
-  return {panel,scroll,open:openDialog,close:closeDialog,isOpen,setStatus:text=>{status.textContent=text},setOrbVisible:value=>{toggle.checked=!!value}};
+  return {panel,scroll,open:openDialog,close:closeDialog,isOpen,setStatus:text=>{status.textContent=text},setOrbVisible:value=>{toggle.checked=!!value},setEnabled:value=>{enabled.checked=!!value;toggle.disabled=!value}};
 }
+
+
 
 let state;
 try {
@@ -5567,12 +5570,12 @@ const saveLocal = () => {
 };
 const previewApp=document.getElementById('app');
 const previewWand=document.createElement('div'); previewWand.id='extensionsMenu'; previewWand.className='pg-entry-body'; previewApp.append(previewWand);
-let previewOrb=true;
+let previewOrb=true,previewEnabled=true;try{previewEnabled=localStorage.getItem('pregnancy:preview-enabled')!=='0'}catch{}
 try{previewOrb=localStorage.getItem('pregnancy:preview-orb')!=='0'}catch{}
-const previewEntry=makePregnancyEntry(previewApp,{initialOrb:previewOrb,onOpen:()=>{if(!renderMain)renderMain=mount(previewEntry.panel,state,saveLocal);else renderMain();},onOrbChange:value=>{previewOrb=value;try{localStorage.setItem('pregnancy:preview-orb',value?'1':'0')}catch{}const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value;}});
+const previewEntry=makePregnancyEntry(previewApp,{initialOrb:previewOrb,initialEnabled:previewEnabled,onEnabledChange:value=>{previewEnabled=value;try{localStorage.setItem('pregnancy:preview-enabled',value?'1':'0')}catch{}previewEntry.setEnabled(value);const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value||!previewOrb;renderMain=null;previewEntry.panel.replaceChildren();if(value)renderMain=mount(previewEntry.panel,state,saveLocal);else previewEntry.panel.textContent='插件已停用，档案保留。';},onOpen:()=>{if(!previewEnabled){previewEntry.panel.textContent='插件已停用，档案保留。';return}if(!renderMain)renderMain=mount(previewEntry.panel,state,saveLocal);else renderMain();},onOrbChange:value=>{previewOrb=value;try{localStorage.setItem('pregnancy:preview-orb',value?'1':'0')}catch{}const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value||!previewEnabled;}});
 previewEntry.setStatus('独立预览 · 示例角色');
 renderFab = mountFloatingOrb(state, saveLocal, () => renderMain?.(),()=>previewEntry.open());
-document.getElementById('pg-fab-wrap').hidden=!previewOrb;
+document.getElementById('pg-fab-wrap').hidden=!previewOrb||!previewEnabled;previewEntry.setEnabled(previewEnabled);
 
 const themeSelect = document.getElementById('st-theme-sim');
 function applySimTheme(key) {
