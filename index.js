@@ -1,9 +1,15 @@
-import {fresh,prompt,checkpoint} from './engine.js';import {mount} from './ui.js';
-import {captureFloor,rollbackDeleted} from './rollback.js';
-const KEY='pregnancy_v2';let current=null,render=null;
-function ctx(){return globalThis.SillyTavern?.getContext?.()}
-function apply(){const c=ctx();if(!c||!current)return;c.setExtensionPrompt?.(KEY,prompt(current),1,0,false)}
-function save(){const c=ctx();if(!c||!current)return;apply();c.saveMetadata?.()}
-function load(){const c=ctx();if(!c?.chatMetadata)return;current=c.chatMetadata[KEY]??=fresh();const panel=document.querySelector('#pregnancy-v2-panel');if(panel)render=mount(panel,current,save);apply()}
-function init(){const c=ctx(),target=document.querySelector('#extensions_settings2')||document.querySelector('#extensions_settings');if(!c||!target)return;const wrap=document.createElement('details');wrap.id='pregnancy-v2-wrap';const title=document.createElement('summary');title.textContent='Pregnancy · 孕期档案 2.0';const panel=document.createElement('div');panel.id='pregnancy-v2-panel';wrap.append(title,panel);target.append(wrap);load();const events=c.eventTypes||c.event_types||{};const bus=c.eventSource;for(const k of ['CHAT_CHANGED'])if(events[k])bus?.on(events[k],load);if(events.MESSAGE_RECEIVED)bus?.on(events.MESSAGE_RECEIVED,id=>{if(!current||!current.enabled)return;const c=ctx();if(!c?.chat||!captureFloor(current,c.chat,Number(id)))return;checkpoint(current,'楼层 '+id);save();c.saveChat?.()});if(events.MESSAGE_DELETED)bus?.on(events.MESSAGE_DELETED,()=>{const c=ctx();if(!current||!c?.chat)return;const result=rollbackDeleted(current,c.chat);if(result){save();render?.();globalThis.toastr?.info?.('Pregnancy：已自动回档至楼层 '+result.index+' 之前')}});}
+import {fresh,prompt} from './engine.js';
+import {mount} from './ui.js';
+import {captureFloor,reconcile,migrate} from './rollback.js';
+const KEY='pregnancy_v2';let current=null,render=null,owner=null,timer=null,lastPrompt=null;
+const ctx=()=>globalThis.SillyTavern?.getContext?.();
+const identity=c=>c?.chatId??c?.getCurrentChatId?.()??c?.chatMetadata;
+function valid(c){return !!(c&&current&&c.chatMetadata?.[KEY]===current&&identity(c)===owner)}
+function apply(c=ctx()){if(!valid(c))return;const value=prompt(current);if(value===lastPrompt)return;c.setExtensionPrompt?.(KEY,value,1,0,false);lastPrompt=value}
+function persist(c=ctx()){if(!valid(c))return;try{Promise.resolve(c.saveMetadata?.()).catch(e=>console.error('[Pregnancy] metadata save',e))}catch(e){console.error('[Pregnancy] metadata save',e)}}
+function save(immediate=false){const c=ctx();if(!valid(c))return;apply(c);clearTimeout(timer);if(immediate===true){persist(c);return}const state=current;timer=setTimeout(()=>{if(current===state)persist()},400)}
+function check(){const c=ctx();if(!valid(c)||!Array.isArray(c.chat))return;const r=reconcile(current,c.chat);if(r){save(true);render?.();if(r.restored)globalThis.toastr?.info?.('Pregnancy：已恢复楼层 '+r.index+' 之前的状态')}}
+function load(){clearTimeout(timer);const c=ctx(),panel=document.querySelector('#pregnancy-v2-panel');current=null;render=null;owner=null;lastPrompt=null;c?.setExtensionPrompt?.(KEY,'',1,0,false);if(!c?.chatMetadata){panel?.replaceChildren();return}const state=c.chatMetadata[KEY]??=fresh();if(!Array.isArray(state.profiles))state.profiles=[];if(!Array.isArray(state.history))state.history=[];current=migrate(state);owner=identity(c);if(Array.isArray(c.chat))reconcile(current,c.chat);if(panel)render=mount(panel,current,()=>save(true));save(true)}
+function received(id){const c=ctx();if(!valid(c)||!current.enabled||!Array.isArray(c.chat))return;check();if(captureFloor(current,c.chat,Number(id))){save(true);try{Promise.resolve(c.saveChat?.()).catch(console.error)}catch(e){console.error(e)}render?.()}}
+function init(){const c=ctx(),target=document.querySelector('#extensions_settings2')||document.querySelector('#extensions_settings');if(!c||!target||document.getElementById('pregnancy-v2-wrap'))return;const wrap=document.createElement('details');wrap.id='pregnancy-v2-wrap';const title=document.createElement('summary');title.textContent='Pregnancy · 孕期档案 2.1';const panel=document.createElement('div');panel.id='pregnancy-v2-panel';wrap.append(title,panel);target.append(wrap);load();const events=c.eventTypes||c.event_types||{},bus=c.eventSource;if(!bus)return;const on=(k,fn)=>{if(events[k])bus.on(events[k],fn)};on('CHAT_CHANGED',load);on('MESSAGE_RECEIVED',received);for(const k of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED'])on(k,check)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
