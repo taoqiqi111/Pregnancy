@@ -250,7 +250,7 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
         : p.stage === 'postpartum'
           ? `产${p.postpartum}d`
           : `${Math.floor(p.day / 7)}w+${p.day % 7}`;
-    orb.append(el('span', '孕档'), el('span', shortTag));
+    orb.append(el('i', null, 'fa-solid fa-mobile-screen-button'), el('span', shortTag));
 
     let dragging = false;
     let moved = false;
@@ -277,7 +277,7 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
       }
     });
     orb.addEventListener('pointercancel', () => { dragging = false; moved = false; save(); });
-    orb.addEventListener('click', ev => { if (ev.detail !== 0) return; if (!p && openPanel) { openPanel(); return; } s.ui.fabOpen = !s.ui.fabOpen; renderOrb(); save(); });
+    orb.addEventListener('click', ev => { if (ev.detail !== 0) return; if (openPanel) { openPanel(); return; } s.ui.fabOpen = !s.ui.fabOpen; renderOrb(); save(); });
     orb.addEventListener('pointerup', () => {
       if (!dragging) return;
       dragging = false;
@@ -300,6 +300,7 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
 export function mount(root, s, save) {
   root.classList.add('pg-panel');
   let activeTab = 'overview';
+  let phoneHome = true;
   let toastText = '';
   let customDays = 14;
   let calMonthOffset = 0;
@@ -452,30 +453,19 @@ export function mount(root, s, save) {
     hero.append(heroFlex);
     root.append(hero);
 
-    // One navigation tree, compact disclosure on narrow screens.
-    const groups = [
-      ['生理档案', [['overview','状态总览'],['humanbio','母体生理'],['fetus','胎儿与产检']]],
-      ['孕期监测', [['placenta','胎盘与羊水'],['uterus3d','宫腔空间']]],
-      ['剧情工具', [['calendar','日历与成就'],['floors','时光机']]],
-      ['系统设置', [['judge','推演与骰池'],['bindings','角色与世界书']]]
-    ];
-    const currentLabel = groups.flatMap(g=>g[1]).find(x=>x[0]===activeTab)?.[1] || '状态总览';
-    const layout=el('div',null,'pg-workspace');
-    const nav=el('details',null,'pg-navigation');
-    const summary=el('summary',null,'pg-nav-summary');
-    summary.append(el('span','栏目','pg-nav-caption'),el('strong',currentLabel),el('span','⌄','pg-nav-arrow'));nav.append(summary);
-    const navList=el('nav',null,'pg-nav-list');navList.setAttribute('aria-label','孕期档案栏目');
-    for(const [group,items] of groups){
-      navList.append(el('div',group,'pg-nav-group'));
-      for(const [id,label] of items){
-        const tb=el('button',label,'pg-nav-item'+(activeTab===id?' is-active':''));
-        tb.type='button';if(activeTab===id)tb.setAttribute('aria-current','page');
-        tb.onclick=()=>{activeTab=id;nav.open=false;render();};
-        navList.append(tb);
-      }
+    // Original phone-style launcher, preserving all existing feature panels.
+    const apps=[['overview','状态','fa-heart-pulse'],['humanbio','母体','fa-person'],['fetus','胎儿','fa-baby'],['placenta','监测','fa-chart-line'],['uterus3d','宫腔','fa-cube'],['calendar','日历','fa-calendar-days'],['floors','时光机','fa-clock-rotate-left'],['judge','推演','fa-brain'],['bindings','人物','fa-address-book']];
+    const layout=el('div',null,'pg-phone-workspace');root.append(layout);
+    const openApp=id=>{activeTab=id;phoneHome=false;render();root.closest('.pg-shell-scroll')?.scrollTo(0,0)};
+    if(phoneHome){
+      const grid=el('div',null,'pg-phone-apps');
+      for(const [id,label,icon] of apps){const btn=el('button',null,'pg-phone-app');btn.type='button';btn.append(el('i',null,'fa-solid '+icon),el('span',label));btn.onclick=()=>openApp(id);grid.append(btn)}
+      layout.append(grid);return;
     }
-    nav.append(navList);layout.append(nav);
-    sectionHost=el('div',null,'pg-content');layout.append(sectionHost);root.append(layout);
+    const nav=el('div',null,'pg-phone-appbar');
+    const back=el('button','‹ 桌面','pg-phone-back');back.type='button';back.onclick=()=>{phoneHome=true;render();root.closest('.pg-shell-scroll')?.scrollTo(0,0)};
+    nav.append(back,el('strong',apps.find(x=>x[0]===activeTab)?.[1]||'状态'));layout.append(nav);
+    sectionHost=el('div',null,'pg-content');layout.append(sectionHost);
     const fetusCount = Math.max(1, p.fetuses.length || 1);
     const firstFetusW = p.fetuses[0]?.weight ? Number(p.fetuses[0].weight) : null;
     const af = calcAmnioticFluid(p.day, p.fluidModel, fetusCount, p.chorionicity);

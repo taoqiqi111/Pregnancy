@@ -137,7 +137,7 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.4.1',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.5.0',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
