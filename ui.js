@@ -204,39 +204,19 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
       const fetusCount = Math.max(1, p.fetuses.length || 1);
       const af = calcAmnioticFluid(p.day, p.fluidModel, fetusCount, p.chorionicity);
       const pl = calcPlacenta(p.day, fetusCount, p.chorionicity);
-      const topRow = el('div', null, 'pg-row');
-      topRow.style.justifyContent = 'space-between';
-      topRow.append(el('h4', `${p.name} · ${phase(p)}`), el('small', currentFictionDate(p)));
-
-      const bodyRow = el('div');
-      bodyRow.append(
-        el('div', `${art.title} · ` + (p.stage === 'cycle' ? `周期第 ${p.cycleDay}/${p.cycleLength} 天` : p.stage === 'postpartum' ? `产后第 ${p.postpartum} 天` : `孕龄 ${gest(p)}`)),
-        el('small', p.stage === 'pregnancy' || p.stage === 'labor' ? `羊水约${af.totalMl}mL · 胎盘约${pl.trimmedP50}g (${pl.grade})` : art.subtitle)
-      );
-
-      const actRow = el('div', null, 'pg-row');
-      actRow.style.marginTop = '8px';
-      const mkBtn = (txt, fn) => {
-        const b = el('button', txt);
-        b.type = 'button';
-        b.onclick = () => {
-          fn();
-          syncAchievements(s);
-          save();
-          onExternalChange?.();
-          renderOrb();
-        };
-        return b;
-      };
-      actRow.append(
-        mkBtn('+1天', () => { checkpoint(s, '悬浮球+1天'); advance(p, 1); }),
-        mkBtn('+7天', () => { checkpoint(s, '悬浮球+7天'); advance(p, 7); }),
-        mkBtn('掷骰池', () => rollPool(s.dice, true)),
-        mkBtn('收起', () => { s.ui.fabOpen = false; })
-      );
-
-      if (openPanel) actRow.append(mkBtn('完整档案', () => { s.ui.fabOpen = false; openPanel(); }));
-      pop.append(topRow, bodyRow, actRow);
+      const head=el('div',null,'pg-quick-head');
+      head.append(el('strong',p.name),el('small',phase(p)));
+      const value=el('div',p.stage==='cycle'?'周期 '+p.cycleDay+'/'+p.cycleLength:p.stage==='postpartum'?'产后 '+p.postpartum+'天':gest(p),'pg-quick-value');
+      const meta=el('div',null,'pg-quick-meta');
+      meta.append(el('small',currentFictionDate(p)));
+      if(['pregnancy','labor'].includes(p.stage)){
+        meta.append(el('small','羊水 '+(p.calc?.observedFluidMl!=null&&p.calc.observedFluidMl!==''?p.calc.observedFluidMl+' mL · 正文记录':af.totalMl+' mL · 模型参考')));
+      }
+      const actRow=el('div',null,'pg-quick-actions');
+      const mkBtn=(txt,fn)=>{const b=el('button',txt);b.type='button';b.onclick=()=>{fn();save();onExternalChange?.();};return b};
+      if(openPanel)actRow.append(mkBtn('打开档案',()=>{s.ui.fabOpen=false;openPanel()}));
+      actRow.append(mkBtn('收起',()=>{s.ui.fabOpen=false;}));
+      pop.append(head,value,meta,actRow);
       wrap.append(pop);
     }
 
@@ -574,6 +554,7 @@ export function mount(root, s, save) {
         field('SDP 最大暗区 (cm)', p.calc.sdp, v => (p.calc.sdp = v), 'number', '', true)
       );
       afCalcBox.append(qGrid);
+      if(p.calc.observedFluidMl!=null&&p.calc.observedFluidMl!=='')afCalcBox.append(el('small','正文羊水量记录：'+p.calc.observedFluidMl+' mL（区别于模型参考）'));
       const afEval = evaluateFluidMeasurement({ day: p.day, afi: p.calc.afiDirect, sdp: p.calc.sdp, model: p.fluidModel });
       afCalcBox.append(
         el('div', afEval.summary, !afEval.hasInput ? 'pg-ok' : afEval.level === 'alert' ? 'pg-alert' : afEval.level === 'watch' ? 'pg-watch' : 'pg-ok'),
@@ -1056,7 +1037,8 @@ export function mount(root, s, save) {
 
     // TAB 7: Character Card & World Info Direct Binding
     if (activeTab === 'bindings') {
-      const bCard = section('世界书与角色卡直绑（主动按需读取，不主动翻书）');
+      const bCard = section('人物设定与世界书');
+      const contextToggle=el('input');contextToggle.type='checkbox';contextToggle.checked=s.judge.readStoryContext!==false;contextToggle.onchange=()=>{s.judge.readStoryContext=contextToggle.checked;save()};const contextLabel=el('label',' 推演时读取人物设定与关联世界书');contextLabel.prepend(contextToggle);bCard.append(contextLabel,el('small','开启后，匹配角色卡、已激活及绑定世界书的相关内容会作为背景发送至所配置的独立推演 API；本地规则不理解复杂设定。'));
       bCard.append(
         row(
           el('small', '当前角色追踪档位：'),

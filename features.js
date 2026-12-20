@@ -141,3 +141,26 @@ export function resolveBoundCardDescription(cardName) {
   const hit = ctx.characters.find(c => c.name === cardName);
   return hit ? String(hit.description || '').slice(0, 240) : '';
 }
+
+export function collectStoryContext(raw,p,activated=[]){
+ const trim=(v,n)=>String(v??'').slice(0,n);
+ const names=new Set([p.name,...(p.bindings?.cards||[]).map(c=>c.name)]);
+ const cards=(raw?.characters||[]).filter(c=>names.has(c.name||c.data?.name)).slice(0,4);
+ const character=cards.map(c=>({name:c.name||c.data?.name,description:trim(c.data?.description??c.description,2400),personality:trim(c.data?.personality??c.personality,1000),scenario:trim(c.data?.scenario??c.scenario,1000)}));
+ const world=[];let budget=5000;const seen=new Set();
+ const add=(e,book)=>{if(!e||e.disable===true||e.enabled===false||budget<=0)return;const content=trim(e.content,Math.min(1000,budget));if(!content||seen.has(content))return;seen.add(content);budget-=content.length;world.push({book:trim(book||e.world,100),title:trim(e.comment||e.key||e.name,100),content})};
+ for(const e of p.bindings?.worldEntries||[])add(e,e.book);
+ for(const e of activated||[])add(e,e.world);
+ for(const c of cards){const book=c.data?.character_book;for(const e of Array.isArray(book?.entries)?book.entries:[]){if(e.constant===true)add(e,book.name)}}
+ return {character,world};
+}
+export async function loadBoundStoryContext(raw,p,activated=[]){
+ const base=collectStoryContext(raw,p,activated);
+ if(typeof raw?.loadWorldInfo!=='function')return base;
+ const names=new Set((p.bindings?.worldEntries||[]).map(w=>w.book).filter(Boolean));
+ const cards=(raw.characters||[]).filter(c=>c.name===p.name||(p.bindings?.cards||[]).some(b=>b.name===c.name));
+ for(const c of cards){const w=c.data?.extensions?.world;if(typeof w==='string'&&w)names.add(w)}
+ const entries=[];
+ for(const name of [...names].slice(0,4)){try{const data=await raw.loadWorldInfo(name);for(const [uid,e] of Object.entries(data?.entries||{})){if(e.constant===true||(p.bindings?.worldEntries||[]).some(w=>w.book===name&&(String(w.uid)===uid||w.key===e.comment)))entries.push({...e,world:name});}}catch{}}
+ return collectStoryContext(raw,p,[...activated,...entries]);
+}

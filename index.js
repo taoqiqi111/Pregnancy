@@ -3,12 +3,14 @@ import { mount, mountFloatingOrb } from './ui.js';
 import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
 import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
+import { loadBoundStoryContext } from './features.js';
 import { makePregnancyEntry } from './entry-ui.js';
 
 const KEY = 'pregnancy_v2';
 let current = null, render = null, renderFab = null, lastPrompt = null;
 let generation = 0, queue = Promise.resolve(), pending = null;
 let manualBusy = false;
+let activatedWorld=[];
 let entry = null, panelRender = null, panelDirty = true;
 let orbVisible = true, pluginEnabled = true;
 try { pluginEnabled = localStorage.getItem('pregnancy:plugin-enabled') !== '0'; } catch {}
@@ -39,6 +41,7 @@ function save(s = current, refreshOrb = true) {
 }
 function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); manualBusy=false; entry?.setBusy?.(false); }
 function load() {
+  activatedWorld=[];
   invalidate();
   const h = getHostContext();
   const panel = entry?.panel;
@@ -71,6 +74,7 @@ function enqueueReceived(id, manual = false) {
   const s = current, epoch = generation, index = Number(id), m = h.chat[index];
   if (!m || m.is_user || m.is_system) return;
   const fid = floorId(m, true), text = String(m.mes || ''), swipe = m.swipe_id ?? 0;
+  const worldForFloor=clone(activatedWorld);
   safeCall(h.saveChat);
   const live = () => {
     const hh = getHostContext();
@@ -103,7 +107,9 @@ function enqueueReceived(id, manual = false) {
       for(const item of targets){
         if(!live()||controller.signal.aborted||isFloorExcluded(s,fid))return;
         const p=work.profiles.find(x=>x.id===item.id);if(!p)continue;
-        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly});
+        const storyContext=work.judge.readStoryContext===false?null:await loadBoundStoryContext(match.h.raw,p,worldForFloor);
+        if(!live()||controller.signal.aborted)return;
+        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly,storyContext});
         summaries.push(p.name+'：'+res.summary);
       }
       if(!live()||controller.signal.aborted||!s.floorFrames.includes(frame)||isFloorExcluded(s,fid))return;
@@ -138,11 +144,13 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.5.2',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.6.0',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
-  on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',id=>enqueueReceived(id,false));
+  on('CHAT_CHANGED',load);
+  h.eventSource?.on(h.eventTypes?.WORLDINFO_ENTRIES_LOADED||'worldinfo_entries_loaded',()=>{activatedWorld=[]});
+  h.eventSource?.on(h.eventTypes?.WORLD_INFO_ACTIVATED||'world_info_activated',entries=>{activatedWorld=Array.isArray(entries)?entries.filter(e=>e&&typeof e.content==='string').slice(0,30).map(e=>({world:String(e.world||''),comment:String(e.comment||''),content:e.content.slice(0,1000),disable:e.disable})):[]}); on('MESSAGE_RECEIVED',id=>enqueueReceived(id,false));
   for (const name of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED']) on(name,reconcile);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true }); else init();
