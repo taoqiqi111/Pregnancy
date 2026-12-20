@@ -186,6 +186,7 @@ async function readJudgeResponse(res){
 
 export function createJudgeConfig() {
   return {
+    retry: {enabled:true,count:3,delay:3,timeout:120,backoff:true},
     autoRun: true,
     trackingVersion: 1,
     mode: 'auto', // 'auto' | 'api' | 'local'
@@ -211,6 +212,7 @@ export function ensureJudgeConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') return createJudgeConfig();
   if(cfg.trackingVersion!==1){cfg.autoRun=true;cfg.trackingVersion=1;}
   cfg.autoRun = cfg.autoRun !== false;
+  cfg.retry=retrySettings(cfg);
   cfg.mode ||= 'auto';
   cfg.toolCalling = cfg.toolCalling !== false;
   if (!Array.isArray(cfg.channels) || !cfg.channels.length) {
@@ -229,6 +231,49 @@ export function getActiveChannel(cfg) {
 }
 
 // Background-only structured system prompt for the independent judge API
+
+function retrySettings(cfg){
+ const r=cfg.retry||{};const clamp=(v,d,min,max)=>v==null||v===''||!Number.isFinite(Number(v))?d:Math.max(min,Math.min(max,Math.trunc(Number(v))));
+ return {enabled:r.enabled!==false,count:clamp(r.count,3,0,10),delay:clamp(r.delay,3,1,120),timeout:clamp(r.timeout,120,10,600),backoff:r.backoff!==false};
+}
+async function requestWithRetry(url,options,cfg,signal,onDiagnostic,fetcher=globalThis.fetch,sleep=null){
+ const r=retrySettings(cfg);
+ const wait=sleep||((ms)=>new Promise((resolve,reject)=>{
+  if(signal?.aborted){reject(new Error('推演已取消'));return;}
+  const abort=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(new Error('推演已取消'))};
+  const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},ms);
+  signal?.addEventListener('abort',abort,{once:true});
+ }));
+ for(let attempt=0;;attempt++){
+  if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
+  const controller=new AbortController();let timedOut=false;
+  const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(()=>{timedOut=true;controller.abort()},r.timeout*1000);
+  let retryAfter=0,error;
+  try{
+   onDiagnostic('info','请求发送','第 '+(attempt+1)+' 次请求 · '+r.timeout+' 秒超时');
+   const res=await fetcher(url,{...options,signal:controller.signal});
+   onDiagnostic('info','响应接收','HTTP '+res.status);
+   const header=res.headers?.get('retry-after');if(header){const n=Number(header);retryAfter=Number.isFinite(n)?Math.max(0,n):Math.max(0,(Date.parse(header)-Date.now())/1000)||0;}
+   const data=await readJudgeResponse(res);
+   if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
+   if(timedOut)throw judgeFailure('TIMEOUT','请求超时（'+r.timeout+'秒）');
+   if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口缺少 choices');
+   if(attempt)onDiagnostic('success','重试成功','第 '+(attempt+1)+' 次请求成功');
+   return data;
+  }catch(e){
+   if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
+   error=timedOut?judgeFailure('TIMEOUT','请求超时（'+r.timeout+'秒）'):e instanceof TypeError?judgeFailure('NETWORK','网络请求失败：检查 CORS、HTTPS、代理及网络连接'):e;
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
+  const retryable=/^(HTTP_(408|429|500|502|503|504)|TIMEOUT|NETWORK)$/.test(error.code||'');
+  if(!r.enabled||!retryable||attempt>=r.count){if(attempt)onDiagnostic('error','重试结束','已重试 '+attempt+' 次，仍失败');throw error}
+  const seconds=Math.max(Math.min(120,r.delay*(r.backoff?2**attempt:1)),retryAfter);
+  if(seconds>600){onDiagnostic('warn','重试停止','服务端要求等待超过600秒，请稍后手动推演');throw error}
+  onDiagnostic('warn','自动重试','['+(error.code||'ERROR')+'] '+diagnosticText(error.message)+' · '+Math.ceil(seconds)+' 秒后重试 '+(attempt+1)+'/'+r.count);
+  await wait(Math.ceil(seconds*1000));
+ }
+}
+
 function buildJudgeSystemPrompt(useTools = true) {
   return [
     '你是 SillyTavern / TauriTavern / Luker 人类孕期状态机的后台静默状态推演引擎。',
@@ -367,21 +412,7 @@ export async function runJudgePipeline({
           body.tools = HUMAN_TOOL_DEFINITIONS;
           body.tool_choice = 'auto';
         }
-        const timeout = AbortSignal.timeout(60000);
-        const requestSignal = signal ? AbortSignal.any([signal,timeout]) : timeout;
-        onDiagnostic('info','请求发送','POST chat/completions · 60秒超时');
-        const res = await fetch(judgeEndpoint(ch.endpoint), {
-          signal:requestSignal,
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${getJudgeKey(ch)}`
-          },
-          body: JSON.stringify(body)
-        });
-        onDiagnostic('info','响应接收','HTTP '+res.status);
-        const data = await readJudgeResponse(res);
-        if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口返回 JSON，但缺少 choices；请检查 OpenAI 兼容性');
+        const data=await requestWithRetry(judgeEndpoint(ch.endpoint),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${getJudgeKey(ch)}`},body:JSON.stringify(body)},cfg,signal,onDiagnostic);
         if(signal?.aborted) throw new Error("推演已取消");
         const msgObj = data?.choices?.[0]?.message || {};
         if (!correctionOnly && !observedDate && Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
@@ -392,7 +423,7 @@ export async function runJudgePipeline({
         if(!verdict&&!toolResults.length)throw judgeFailure('NO_VERDICT','模型没有返回有效的状态 JSON 或工具调用'+(data.choices[0]?.finish_reason==='length'?'；输出被截断，请提高 Max Tokens':''));
         if (verdict && source === 'local') source = `API (${ch.name})`;
       } catch (err) {
-        const detail=signal?.aborted?'推演已取消':err.name==='TimeoutError'||err.name==='AbortError'?'请求超时（60秒）或连接中断':err instanceof TypeError?'网络请求失败：检查 CORS、HTTPS 混合内容、代理及网络连通性':diagnosticText(err.message);
+        const detail=signal?.aborted?'推演已取消':err.name==='TimeoutError'||err.name==='AbortError'?'请求超时或连接中断':err instanceof TypeError?'网络请求失败：检查 CORS、HTTPS 混合内容、代理及网络连通性':diagnosticText(err.message);
         cfg.lastStatus=detail;
         throw judgeFailure(err.code||err.name||'API_ERROR',detail);
       }

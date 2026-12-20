@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pregnancy · 孕期档案 v3.6.6（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
+  <title>Pregnancy · 孕期档案 v3.6.7（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
   <style>
     :root {
       --SmartThemeBodyColor: #dcdcd2;
@@ -59,7 +59,7 @@
       color: var(--SmartThemeBodyColor);
       cursor: pointer;
     }
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.6.6)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.6.7)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -586,7 +586,7 @@
   background: var(--pg-surface-soft);
 }
   
-/* v3.6.6: compact native entry, viewport-safe modal and mobile layouts */
+/* v3.6.7: compact native entry, viewport-safe modal and mobile layouts */
 .pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
 .pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
 .pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
@@ -642,7 +642,7 @@
 @media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
 
 
-/* 3.6.6 — compact, flat workspace; local theme tokens only */
+/* 3.6.7 — compact, flat workspace; local theme tokens only */
 .pg-shell-dialog {width:min(940px,calc(100% - 20px));height:min(800px,calc(100dvh - 20px));background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));}
 .pg-shell-dialog,.pg-shell-dialog *,.pg-entry-settings,.pg-entry-settings *{text-shadow:none!important;-webkit-text-stroke-width:0!important}
 .pg-shell-dialog,.pg-panel{font-size:14px;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -710,7 +710,7 @@
 
 .pg-shell-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:8px 14px;border-bottom:1px solid var(--SmartThemeBorderColor,#8886);font-size:13px;flex:none}.pg-shell-controls label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0}.pg-shell-controls input{accent-color:var(--SmartThemeQuoteColor,#777)}.pg-shell-controls .pg-entry-status{border:0;padding:0;flex:1;min-width:100px;font-size:12px;text-align:right}.pg-shell-master input{appearance:none;width:32px;height:18px;border-radius:12px;background:#8888;position:relative;cursor:pointer;margin:0}.pg-shell-master input:checked{background:var(--SmartThemeQuoteColor,#555)}.pg-shell-master input:before{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:white;left:2px;top:2px}.pg-shell-master input:checked:before{left:16px}#pregnancy-v2-panel:not(.pg-panel){padding:16px}
 
-/* 3.6.6 Mobile viewport positioning */
+/* 3.6.7 Mobile viewport positioning */
 #pg-fab-wrap:not([hidden]){position:fixed!important;display:block!important;width:54px!important;height:54px!important;z-index:30000!important;overflow:visible!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important;transform:none!important;margin:0!important}
 #pg-fab-wrap .pg-fab-orb{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;min-width:54px;min-height:54px;text-shadow:none!important;-webkit-text-stroke-width:0!important;box-shadow:0 2px 8px #0003}
 .pg-orb-reset{font:inherit;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:5px;color:inherit;background:transparent;padding:3px 6px;cursor:pointer}
@@ -718,17 +718,17 @@
 /* Original compact phone launcher */
 .pg-shell-dialog{width:min(420px,calc(100% - 16px));height:min(740px,calc(100dvh - 16px));border-radius:24px}.pg-shell-dialog .pg-shell-header{padding:10px 16px}.pg-phone-workspace{margin-top:16px;min-width:0}.pg-phone-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px;padding:12px 0 20px}.pg-panel .pg-phone-app{display:flex;flex-direction:column;align-items:center;gap:7px;background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;color:inherit}.pg-phone-app i{display:grid;place-items:center;width:52px;height:52px;border:1px solid var(--pg-border);border-radius:15px;background:var(--pg-accent-soft);color:var(--pg-text);font-size:21px}.pg-phone-appbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid var(--pg-border)}.pg-phone-workspace .pg-content{padding:0}.pg-phone-workspace .pg-grid-inputs{grid-template-columns:minmax(0,1fr)}#pg-fab-wrap .pg-fab-orb{border-radius:14px!important}.pg-fab-orb i{font-size:19px}.pg-shell-controls{gap:6px 10px}.pg-shell-controls .pg-entry-status{flex-basis:100%;text-align:left}.pg-panel .pg-phone-app:focus-visible{outline:2px solid currentColor}
 
-/* v3.6.6 compact floating summary */
+/* v3.6.7 compact floating summary */
 #pg-fab-wrap .pg-fab-popover{width:min(264px,calc(100vw - 24px));box-sizing:border-box;padding:12px;border-radius:12px;background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));color:var(--SmartThemeBodyColor,#333);font:13px/1.45 system-ui,sans-serif;text-shadow:none!important;box-shadow:0 3px 14px #0002}#pg-fab-wrap .pg-fab-popover *{text-shadow:none!important;-webkit-text-stroke-width:0!important}.pg-quick-head,.pg-quick-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}.pg-quick-head strong{font-size:14px}.pg-quick-value{font-size:24px;font-weight:650;margin:6px 0;font-variant-numeric:tabular-nums}.pg-quick-meta small{font-size:11px;color:inherit!important;opacity:.85}.pg-quick-actions{display:grid;grid-template-columns:1fr auto;gap:6px;border-top:1px solid var(--SmartThemeBorderColor,#8885);padding-top:9px;margin-top:10px}.pg-quick-actions button{font:inherit;min-height:32px;border-radius:6px;padding:5px 9px;background:transparent;color:inherit}.pg-quick-actions button:first-child{font-weight:600}
 
-/* v3.6.6 diagnostics */
+/* v3.6.7 diagnostics */
 .pg-diagnostic{border-bottom:1px solid var(--pg-border);padding:8px 0;min-width:0}.pg-diagnostic-title{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}.pg-diagnostic-title strong{font-size:13px}.pg-diagnostic-title small{font-size:11px;white-space:nowrap}.pg-diagnostic-detail{font-size:12px;line-height:1.6;padding:8px 0 2px;overflow-wrap:anywhere;white-space:pre-wrap}
 
 </style>
 </head>
 <body>
   <div class="st-sim-bar">
-    <span>🎨 <strong>Pregnancy v3.6.6</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
+    <span>🎨 <strong>Pregnancy v3.6.7</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
     <label>预览模拟酒馆主题：
       <select id="st-theme-sim">
         <option value="st-dark">酒馆默认暗色 (Dark)</option>
@@ -3507,6 +3507,7 @@ async function readJudgeResponse(res){
 
 function createJudgeConfig() {
   return {
+    retry: {enabled:true,count:3,delay:3,timeout:120,backoff:true},
     autoRun: true,
     trackingVersion: 1,
     mode: 'auto', // 'auto' | 'api' | 'local'
@@ -3532,6 +3533,7 @@ function ensureJudgeConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') return createJudgeConfig();
   if(cfg.trackingVersion!==1){cfg.autoRun=true;cfg.trackingVersion=1;}
   cfg.autoRun = cfg.autoRun !== false;
+  cfg.retry=retrySettings(cfg);
   cfg.mode ||= 'auto';
   cfg.toolCalling = cfg.toolCalling !== false;
   if (!Array.isArray(cfg.channels) || !cfg.channels.length) {
@@ -3550,6 +3552,49 @@ function getActiveChannel(cfg) {
 }
 
 // Background-only structured system prompt for the independent judge API
+
+function retrySettings(cfg){
+ const r=cfg.retry||{};const clamp=(v,d,min,max)=>v==null||v===''||!Number.isFinite(Number(v))?d:Math.max(min,Math.min(max,Math.trunc(Number(v))));
+ return {enabled:r.enabled!==false,count:clamp(r.count,3,0,10),delay:clamp(r.delay,3,1,120),timeout:clamp(r.timeout,120,10,600),backoff:r.backoff!==false};
+}
+async function requestWithRetry(url,options,cfg,signal,onDiagnostic,fetcher=globalThis.fetch,sleep=null){
+ const r=retrySettings(cfg);
+ const wait=sleep||((ms)=>new Promise((resolve,reject)=>{
+  if(signal?.aborted){reject(new Error('推演已取消'));return;}
+  const abort=()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(new Error('推演已取消'))};
+  const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},ms);
+  signal?.addEventListener('abort',abort,{once:true});
+ }));
+ for(let attempt=0;;attempt++){
+  if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
+  const controller=new AbortController();let timedOut=false;
+  const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(()=>{timedOut=true;controller.abort()},r.timeout*1000);
+  let retryAfter=0,error;
+  try{
+   onDiagnostic('info','请求发送','第 '+(attempt+1)+' 次请求 · '+r.timeout+' 秒超时');
+   const res=await fetcher(url,{...options,signal:controller.signal});
+   onDiagnostic('info','响应接收','HTTP '+res.status);
+   const header=res.headers?.get('retry-after');if(header){const n=Number(header);retryAfter=Number.isFinite(n)?Math.max(0,n):Math.max(0,(Date.parse(header)-Date.now())/1000)||0;}
+   const data=await readJudgeResponse(res);
+   if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
+   if(timedOut)throw judgeFailure('TIMEOUT','请求超时（'+r.timeout+'秒）');
+   if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口缺少 choices');
+   if(attempt)onDiagnostic('success','重试成功','第 '+(attempt+1)+' 次请求成功');
+   return data;
+  }catch(e){
+   if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
+   error=timedOut?judgeFailure('TIMEOUT','请求超时（'+r.timeout+'秒）'):e instanceof TypeError?judgeFailure('NETWORK','网络请求失败：检查 CORS、HTTPS、代理及网络连接'):e;
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
+  const retryable=/^(HTTP_(408|429|500|502|503|504)|TIMEOUT|NETWORK)$/.test(error.code||'');
+  if(!r.enabled||!retryable||attempt>=r.count){if(attempt)onDiagnostic('error','重试结束','已重试 '+attempt+' 次，仍失败');throw error}
+  const seconds=Math.max(Math.min(120,r.delay*(r.backoff?2**attempt:1)),retryAfter);
+  if(seconds>600){onDiagnostic('warn','重试停止','服务端要求等待超过600秒，请稍后手动推演');throw error}
+  onDiagnostic('warn','自动重试','['+(error.code||'ERROR')+'] '+diagnosticText(error.message)+' · '+Math.ceil(seconds)+' 秒后重试 '+(attempt+1)+'/'+r.count);
+  await wait(Math.ceil(seconds*1000));
+ }
+}
+
 function buildJudgeSystemPrompt(useTools = true) {
   return [
     '你是 SillyTavern / TauriTavern / Luker 人类孕期状态机的后台静默状态推演引擎。',
@@ -3700,21 +3745,7 @@ async function runJudgePipeline({
           body.tools = HUMAN_TOOL_DEFINITIONS;
           body.tool_choice = 'auto';
         }
-        const timeout = AbortSignal.timeout(60000);
-        const requestSignal = signal ? AbortSignal.any([signal,timeout]) : timeout;
-        onDiagnostic('info','请求发送','POST chat/completions · 60秒超时');
-        const res = await fetch(judgeEndpoint(ch.endpoint), {
-          signal:requestSignal,
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${getJudgeKey(ch)}`
-          },
-          body: JSON.stringify(body)
-        });
-        onDiagnostic('info','响应接收','HTTP '+res.status);
-        const data = await readJudgeResponse(res);
-        if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口返回 JSON，但缺少 choices；请检查 OpenAI 兼容性');
+        const data=await requestWithRetry(judgeEndpoint(ch.endpoint),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${getJudgeKey(ch)}`},body:JSON.stringify(body)},cfg,signal,onDiagnostic);
         if(signal?.aborted) throw new Error("推演已取消");
         const msgObj = data?.choices?.[0]?.message || {};
         if (!correctionOnly && Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
@@ -3725,7 +3756,7 @@ async function runJudgePipeline({
         if(!verdict&&!toolResults.length)throw judgeFailure('NO_VERDICT','模型没有返回有效的状态 JSON 或工具调用'+(data.choices[0]?.finish_reason==='length'?'；输出被截断，请提高 Max Tokens':''));
         if (verdict && source === 'local') source = `API (${ch.name})`;
       } catch (err) {
-        const detail=signal?.aborted?'推演已取消':err.name==='TimeoutError'||err.name==='AbortError'?'请求超时（60秒）或连接中断':err instanceof TypeError?'网络请求失败：检查 CORS、HTTPS 混合内容、代理及网络连通性':diagnosticText(err.message);
+        const detail=signal?.aborted?'推演已取消':err.name==='TimeoutError'||err.name==='AbortError'?'请求超时或连接中断':err instanceof TypeError?'网络请求失败：检查 CORS、HTTPS 混合内容、代理及网络连通性':diagnosticText(err.message);
         cfg.lastStatus=detail;
         throw judgeFailure(err.code||err.name||'API_ERROR',detail);
       }
@@ -4181,7 +4212,7 @@ function rollbackDeleted(s, chat) {
   return first < 0 ? null : restoreFloorFrame(s, first, s.autoRollback !== false);
 }
 
-// Fictional roleplay state engine v3.6.6. No real-world clinical prediction or diagnosis.
+// Fictional roleplay state engine v3.6.7. No real-world clinical prediction or diagnosis.
 const VERSION = 3;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -5233,6 +5264,15 @@ function mount(root, s, save) {
         field('Max Tokens', ch.maxTokens, v => (ch.maxTokens = Number(v) || 600), 'number')
       );
       jCard.append(chGrid);
+      const retryCard=el('div',null,'pg-subcard');
+      retryCard.append(el('h4','自动重试与请求超时'));
+      const retry=judge.retry;
+      retryCard.append(button(retry.enabled?'自动重试：开启':'自动重试：关闭',()=>{retry.enabled=!retry.enabled},retry.enabled));
+      const retryGrid=el('div',null,'pg-grid-inputs');retryGrid.style.gridTemplateColumns='minmax(0,1fr)';
+      retryGrid.append(field('最大重试次数（0–10）',retry.count,v=>{retry.count=Math.max(0,Math.min(10,Math.trunc(Number(v)||0)))},'number'),field('初始等待秒数（1–120）',retry.delay,v=>{retry.delay=Math.max(1,Math.min(120,Math.trunc(Number(v)||3)))},'number'),field('单次超时秒数（10–600）',retry.timeout,v=>{retry.timeout=Math.max(10,Math.min(600,Math.trunc(Number(v)||120)))},'number'));
+      retryCard.append(retryGrid,button(retry.backoff?'递增等待：开启':'递增等待：关闭',()=>{retry.backoff=!retry.backoff},retry.backoff),el('small','仅对网络错误、超时及 HTTP 408/429/500/502/503/504 重试；首次请求不计入重试次数。切换聊天或取消请求时停止。'));
+      jCard.append(retryCard);
+
       const modelRow=el('div',null,'pg-model-tools');
       modelRow.style.cssText='display:grid;gap:8px;margin:10px 0;min-width:0';
       const loadModels=el('button','拉取模型列表','pg-btn-primary');loadModels.type='button';
@@ -5830,7 +5870,7 @@ function mount(root, s, save) {
   return render;
 }
 
-function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.6.6",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
+function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.6.7",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const status=e('small','pg-entry-status','请先进入聊天');

@@ -797,6 +797,15 @@ export function mount(root, s, save) {
         field('Max Tokens', ch.maxTokens, v => (ch.maxTokens = Number(v) || 600), 'number')
       );
       jCard.append(chGrid);
+      const retryCard=el('div',null,'pg-subcard');
+      retryCard.append(el('h4','自动重试与请求超时'));
+      const retry=judge.retry;
+      retryCard.append(button(retry.enabled?'自动重试：开启':'自动重试：关闭',()=>{retry.enabled=!retry.enabled},retry.enabled));
+      const retryGrid=el('div',null,'pg-grid-inputs');retryGrid.style.gridTemplateColumns='minmax(0,1fr)';
+      retryGrid.append(field('最大重试次数（0–10）',retry.count,v=>{retry.count=Math.max(0,Math.min(10,Math.trunc(Number(v)||0)))},'number'),field('初始等待秒数（1–120）',retry.delay,v=>{retry.delay=Math.max(1,Math.min(120,Math.trunc(Number(v)||3)))},'number'),field('单次超时秒数（10–600）',retry.timeout,v=>{retry.timeout=Math.max(10,Math.min(600,Math.trunc(Number(v)||120)))},'number'));
+      retryCard.append(retryGrid,button(retry.backoff?'递增等待：开启':'递增等待：关闭',()=>{retry.backoff=!retry.backoff},retry.backoff),el('small','仅对网络错误、超时及 HTTP 408/429/500/502/503/504 重试；首次请求不计入重试次数。切换聊天或取消请求时停止。'));
+      jCard.append(retryCard);
+
       const modelRow=el('div',null,'pg-model-tools');
       modelRow.style.cssText='display:grid;gap:8px;margin:10px 0;min-width:0';
       const loadModels=el('button','拉取模型列表','pg-btn-primary');loadModels.type='button';
