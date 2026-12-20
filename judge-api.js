@@ -236,6 +236,24 @@ function retrySettings(cfg){
  const r=cfg.retry||{};const clamp=(v,d,min,max)=>v==null||v===''||!Number.isFinite(Number(v))?d:Math.max(min,Math.min(max,Math.trunc(Number(v))));
  return {enabled:r.enabled!==false,count:clamp(r.count,3,0,10),delay:clamp(r.delay,3,1,120),timeout:clamp(r.timeout,120,10,600),backoff:r.backoff!==false};
 }
+function normalizeJudgeResponse(data,onDiagnostic=()=>{}){
+ const shape=data&&typeof data==='object'&&!Array.isArray(data)?Object.keys(data).filter(k=>/^(choices|data|error|message|code|status|result|output|output_text|content|id|object|model|usage|created|type)$/.test(k)).join(','):'非对象';
+ onDiagnostic('info','响应结构',shape||'无已知字段');
+ const err=data?.error??data?.data?.error;
+ if(err){const code=String(err.code??err.type??data.status??'');const safe=/^[a-zA-Z0-9_.-]{1,80}$/.test(code)?code:'unknown';const map={upstream_error:503,server_error:500,overloaded_error:503,rate_limit_exceeded:429,invalid_api_key:401,authentication_error:401,invalid_request_error:400,permission_error:403};const status=map[safe]||(/^(400|401|403|404|408|429|500|502|503|504)$/.test(safe)?Number(safe):0);throw judgeFailure(status?'HTTP_'+status:'API_ERROR','响应包含错误对象 · '+safe);}
+ const wrapped=Array.isArray(data?.data?.choices)?data.data:Array.isArray(data?.result?.choices)?data.result:data;
+ if(Array.isArray(wrapped?.choices)&&wrapped.choices.length){
+  const c=wrapped.choices[0],m=c?.message;
+  if(m&&(typeof m.content==='string'&&m.content.trim()||Array.isArray(m.tool_calls)&&m.tool_calls.length))return wrapped;
+  if(Array.isArray(m?.content)){const t=m.content.filter(x=>x?.type==='text'&&typeof x.text==='string').map(x=>x.text).join('');if(t.trim())return {...wrapped,choices:[{...c,message:{...m,content:t}}]};}
+  if(typeof c?.text==='string'&&c.text.trim())return {...wrapped,choices:[{...c,message:{content:c.text}}]};
+  if(m?.refusal||c?.finish_reason==='content_filter')throw judgeFailure('MODEL_REFUSAL','模型拒绝或内容过滤，不自动重试');
+  throw judgeFailure('EMPTY_MESSAGE','choices 存在但没有有效正文或工具调用');
+ }
+ const content=typeof data?.output_text==='string'?data.output_text:Array.isArray(data?.output)?data.output.flatMap(x=>Array.isArray(x?.content)?x.content:[]).filter(x=>x?.type==='output_text'&&typeof x.text==='string').map(x=>x.text).join(''):Array.isArray(data?.content)?data.content.filter(x=>x?.type==='text'&&typeof x.text==='string').map(x=>x.text).join(''):'';
+ if(content.trim()){onDiagnostic('info','兼容解析','已转换文本响应为 Chat Completions 结构');return {choices:[{message:{content}}]};}
+ throw judgeFailure('EMPTY_CHOICES','接口未返回有效 choices（响应字段：'+(shape||'无已知字段')+'），可能是上游空响应或协议不兼容');
+}
 async function requestWithRetry(url,options,cfg,signal,onDiagnostic,fetcher=globalThis.fetch,sleep=null){
  const r=retrySettings(cfg);
  const wait=sleep||((ms)=>new Promise((resolve,reject)=>{
@@ -258,14 +276,14 @@ async function requestWithRetry(url,options,cfg,signal,onDiagnostic,fetcher=glob
    const data=await readJudgeResponse(res);
    if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
    if(timedOut)throw judgeFailure('TIMEOUT','请求超时（'+r.timeout+'秒）');
-   if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口缺少 choices');
+   const normalized=normalizeJudgeResponse(data,onDiagnostic);
    if(attempt)onDiagnostic('success','重试成功','第 '+(attempt+1)+' 次请求成功');
-   return data;
+   return normalized;
   }catch(e){
    if(signal?.aborted)throw judgeFailure('CANCELLED','推演已取消');
    error=timedOut?judgeFailure('TIMEOUT','请求超时（'+r.timeout+'秒）'):e instanceof TypeError?judgeFailure('NETWORK','网络请求失败：检查 CORS、HTTPS、代理及网络连接'):e;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
-  const retryable=/^(HTTP_(408|429|500|502|503|504)|TIMEOUT|NETWORK)$/.test(error.code||'');
+  const retryable=/^(HTTP_(408|429|500|502|503|504)|TIMEOUT|NETWORK|EMPTY_CHOICES|EMPTY_MESSAGE)$/.test(error.code||'');
   if(!r.enabled||!retryable||attempt>=r.count){if(attempt)onDiagnostic('error','重试结束','已重试 '+attempt+' 次，仍失败');throw error}
   const seconds=Math.max(Math.min(120,r.delay*(r.backoff?2**attempt:1)),retryAfter);
   if(seconds>600){onDiagnostic('warn','重试停止','服务端要求等待超过600秒，请稍后手动推演');throw error}
