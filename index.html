@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pregnancy · 孕期档案 v3.3.2（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
+  <title>Pregnancy · 孕期档案 v3.3.3（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
   <style>
     :root {
       --SmartThemeBodyColor: #dcdcd2;
@@ -59,7 +59,7 @@
       color: var(--SmartThemeBodyColor);
       cursor: pointer;
     }
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.2)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.3.3)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -586,7 +586,7 @@
   background: var(--pg-surface-soft);
 }
   
-/* v3.3.2: compact native entry, viewport-safe modal and mobile layouts */
+/* v3.3.3: compact native entry, viewport-safe modal and mobile layouts */
 .pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
 .pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
 .pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
@@ -642,7 +642,7 @@
 @media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
 
 
-/* 3.3.2 — compact, flat workspace; local theme tokens only */
+/* 3.3.3 — compact, flat workspace; local theme tokens only */
 .pg-shell-dialog {width:min(940px,calc(100% - 20px));height:min(800px,calc(100dvh - 20px));background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));}
 .pg-shell-dialog,.pg-shell-dialog *,.pg-entry-settings,.pg-entry-settings *{text-shadow:none!important;-webkit-text-stroke-width:0!important}
 .pg-shell-dialog,.pg-panel{font-size:14px;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -710,11 +710,16 @@
 
 .pg-shell-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:8px 14px;border-bottom:1px solid var(--SmartThemeBorderColor,#8886);font-size:13px;flex:none}.pg-shell-controls label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0}.pg-shell-controls input{accent-color:var(--SmartThemeQuoteColor,#777)}.pg-shell-controls .pg-entry-status{border:0;padding:0;flex:1;min-width:100px;font-size:12px;text-align:right}.pg-shell-master input{appearance:none;width:32px;height:18px;border-radius:12px;background:#8888;position:relative;cursor:pointer;margin:0}.pg-shell-master input:checked{background:var(--SmartThemeQuoteColor,#555)}.pg-shell-master input:before{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:white;left:2px;top:2px}.pg-shell-master input:checked:before{left:16px}#pregnancy-v2-panel:not(.pg-panel){padding:16px}
 
+/* 3.3.3 Mobile viewport positioning */
+#pg-fab-wrap:not([hidden]){position:fixed!important;display:block!important;width:54px!important;height:54px!important;z-index:30000!important;overflow:visible!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important;transform:none!important;margin:0!important}
+#pg-fab-wrap .pg-fab-orb{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;min-width:54px;min-height:54px;text-shadow:none!important;-webkit-text-stroke-width:0!important;box-shadow:0 2px 8px #0003}
+.pg-orb-reset{font:inherit;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:5px;color:inherit;background:transparent;padding:3px 6px;cursor:pointer}
+
 </style>
 </head>
 <body>
   <div class="st-sim-bar">
-    <span>🎨 <strong>Pregnancy v3.3.2</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
+    <span>🎨 <strong>Pregnancy v3.3.3</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
     <label>预览模拟酒馆主题：
       <select id="st-theme-sim">
         <option value="st-dark">酒馆默认暗色 (Dark)</option>
@@ -3880,7 +3885,7 @@ function rollbackDeleted(s, chat) {
   return first < 0 ? null : restoreFloorFrame(s, first, s.autoRollback !== false);
 }
 
-// Fictional roleplay state engine v3.3.2. No real-world clinical prediction or diagnosis.
+// Fictional roleplay state engine v3.3.3. No real-world clinical prediction or diagnosis.
 const VERSION = 3;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -4306,10 +4311,24 @@ function mountFloatingOrb(s, save, onExternalChange, openPanel) {
 
   function applyPos() {
     const pos = s.ui?.fabPos || { right: 20, bottom: 24 };
-    wrap.style.right = `${Math.max(8, Math.min(window.innerWidth - 68, pos.right))}px`;
-    wrap.style.bottom = `${Math.max(8, Math.min(window.innerHeight - 68, pos.bottom))}px`;
+    const vv=window.visualViewport;
+    const w=Math.max(68,vv?.width||window.innerWidth||document.documentElement.clientWidth||320);
+    const h=Math.max(68,vv?.height||window.innerHeight||document.documentElement.clientHeight||480);
+    const finite=(value,fallback)=>Number.isFinite(Number(value))&&value!=null?Number(value):fallback;
+    const right=Math.max(8,Math.min(w-60,finite(pos.right,20)));
+    const bottom=Math.max(12,Math.min(h-60,finite(pos.bottom,96)));
+    wrap.style.setProperty('left',Math.max(0,(vv?.offsetLeft||0)+w-right-54)+'px','important');
+    wrap.style.setProperty('top',Math.max(0,(vv?.offsetTop||0)+h-bottom-54)+'px','important');
+    wrap.style.setProperty('right','auto','important');
+    wrap.style.setProperty('bottom','auto','important');
+    const pop=wrap.querySelector('.pg-fab-popover');
+    if(pop){pop.style.left=Math.max(8-(w-right-54),Math.min(0,w-(w-right-54)-Math.min(300,w-24)-8))+'px';pop.style.right='auto';pop.style.top=h-bottom-54<Math.min(260,h*.45)?'64px':'auto';pop.style.bottom=pop.style.top==='auto'?'64px':'auto';}
   }
-
+  wrap._pgPositionCleanup?.();
+  window.addEventListener('resize',applyPos);
+  window.visualViewport?.addEventListener('resize',applyPos);
+  window.visualViewport?.addEventListener('scroll',applyPos);
+  wrap._pgPositionCleanup=()=>{window.removeEventListener('resize',applyPos);window.visualViewport?.removeEventListener('resize',applyPos);window.visualViewport?.removeEventListener('scroll',applyPos)};
   function renderOrb() {
     ensureState(s);
     applyPos();
@@ -4379,8 +4398,8 @@ function mountFloatingOrb(s, save, onExternalChange, openPanel) {
       moved = false;
       startX = ev.clientX;
       startY = ev.clientY;
-      origRight = s.ui.fabPos.right;
-      origBottom = s.ui.fabPos.bottom;
+      origRight = Number.isFinite(Number(s.ui.fabPos.right)) ? Number(s.ui.fabPos.right) : 20;
+      origBottom = Number.isFinite(Number(s.ui.fabPos.bottom)) ? Number(s.ui.fabPos.bottom) : 96;
       orb.setPointerCapture?.(ev.pointerId);
     });
     orb.addEventListener('pointermove', ev => {
@@ -4394,10 +4413,13 @@ function mountFloatingOrb(s, save, onExternalChange, openPanel) {
         applyPos();
       }
     });
+    orb.addEventListener('pointercancel', () => { dragging = false; moved = false; save(); });
+    orb.addEventListener('click', ev => { if (ev.detail !== 0) return; if (!p && openPanel) { openPanel(); return; } s.ui.fabOpen = !s.ui.fabOpen; renderOrb(); save(); });
     orb.addEventListener('pointerup', () => {
       if (!dragging) return;
       dragging = false;
       if (!moved) {
+        if (!p && openPanel) { openPanel(); return; }
         s.ui.fabOpen = !s.ui.fabOpen;
         renderOrb();
       }
@@ -4405,6 +4427,7 @@ function mountFloatingOrb(s, save, onExternalChange, openPanel) {
     });
 
     wrap.append(orb);
+    applyPos();
   }
 
   renderOrb();
@@ -5515,7 +5538,7 @@ function mount(root, s, save) {
   return render;
 }
 
-function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.2",initialOrb=true,initialEnabled=true,onEnabledChange}={}){
+function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.3",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const status=e('small','pg-entry-status','请先进入聊天');
@@ -5526,7 +5549,7 @@ function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.3.2",initialOr
   const dialog=e('dialog','pg-shell-dialog');dialog.id='pregnancy-v2-dialog';dialog.setAttribute('aria-labelledby','pg-shell-title');
   const header=e('header','pg-shell-header'), heading=e('strong',null,'孕期档案');heading.id='pg-shell-title';
   const close=b('×','pg-shell-close');close.setAttribute('aria-label','关闭孕期档案');
-  header.append(heading,e('small','pg-entry-version','v'+version),close); const controls=e('div','pg-shell-controls');controls.append(enabledLabel,label,status);
+  header.append(heading,e('small','pg-entry-version','v'+version),close); const controls=e('div','pg-shell-controls');const reset=b('复位悬浮球','pg-orb-reset');reset.addEventListener('click',()=>onOrbReset?.());controls.append(enabledLabel,label,reset,status);
   const scroll=e('div','pg-shell-scroll'),panel=e('div');panel.id='pregnancy-v2-panel';scroll.append(panel);dialog.append(header,controls,scroll);document.body.append(dialog);
   let opener=null;
   const isOpen=()=>dialog.hasAttribute('open');
@@ -5572,7 +5595,7 @@ const previewApp=document.getElementById('app');
 const previewWand=document.createElement('div'); previewWand.id='extensionsMenu'; previewWand.className='pg-entry-body'; previewApp.append(previewWand);
 let previewOrb=true,previewEnabled=true;try{previewEnabled=localStorage.getItem('pregnancy:preview-enabled')!=='0'}catch{}
 try{previewOrb=localStorage.getItem('pregnancy:preview-orb')!=='0'}catch{}
-const previewEntry=makePregnancyEntry(previewApp,{initialOrb:previewOrb,initialEnabled:previewEnabled,onEnabledChange:value=>{previewEnabled=value;try{localStorage.setItem('pregnancy:preview-enabled',value?'1':'0')}catch{}previewEntry.setEnabled(value);const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value||!previewOrb;renderMain=null;previewEntry.panel.replaceChildren();if(value)renderMain=mount(previewEntry.panel,state,saveLocal);else previewEntry.panel.textContent='插件已停用，档案保留。';},onOpen:()=>{if(!previewEnabled){previewEntry.panel.textContent='插件已停用，档案保留。';return}if(!renderMain)renderMain=mount(previewEntry.panel,state,saveLocal);else renderMain();},onOrbChange:value=>{previewOrb=value;try{localStorage.setItem('pregnancy:preview-orb',value?'1':'0')}catch{}const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value||!previewEnabled;}});
+const previewEntry=makePregnancyEntry(previewApp,{initialOrb:previewOrb,onOrbReset:()=>{state.ui.fabPos={right:20,bottom:96};saveLocal();},initialEnabled:previewEnabled,onEnabledChange:value=>{previewEnabled=value;try{localStorage.setItem('pregnancy:preview-enabled',value?'1':'0')}catch{}previewEntry.setEnabled(value);const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value||!previewOrb;renderMain=null;previewEntry.panel.replaceChildren();if(value)renderMain=mount(previewEntry.panel,state,saveLocal);else previewEntry.panel.textContent='插件已停用，档案保留。';},onOpen:()=>{if(!previewEnabled){previewEntry.panel.textContent='插件已停用，档案保留。';return}if(!renderMain)renderMain=mount(previewEntry.panel,state,saveLocal);else renderMain();},onOrbChange:value=>{previewOrb=value;try{localStorage.setItem('pregnancy:preview-orb',value?'1':'0')}catch{}const orb=document.getElementById('pg-fab-wrap');if(orb)orb.hidden=!value||!previewEnabled;}});
 previewEntry.setStatus('独立预览 · 示例角色');
 renderFab = mountFloatingOrb(state, saveLocal, () => renderMain?.(),()=>previewEntry.open());
 document.getElementById('pg-fab-wrap').hidden=!previewOrb||!previewEnabled;previewEntry.setEnabled(previewEnabled);

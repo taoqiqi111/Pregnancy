@@ -15,7 +15,8 @@ function setPluginEnabled(value){pluginEnabled=!!value;try{localStorage.setItem(
 try { orbVisible = localStorage.getItem('pregnancy:orb-visible') !== '0'; } catch {}
 function updateEntryStatus() { if (!entry) return; const p = current?.profiles?.find(x=>x.id===current.active); entry.setStatus(!pluginEnabled?'插件已停用':!current?'请先进入聊天':(current.enabled?'后台注入：开启':'后台注入：关闭')+' · '+(p?p.name:'尚未建立角色')); }
 function refreshOrbVisibility() { const orb=document.getElementById('pg-fab-wrap'); if(orb) orb.hidden=!orbVisible||!pluginEnabled; }
-function setOrbVisible(value) { orbVisible=!!value; try{localStorage.setItem('pregnancy:orb-visible',orbVisible?'1':'0')}catch{} if(!orbVisible && current?.ui){current.ui.fabOpen=false;save(current,false)} if(orbVisible) renderFab?.(); refreshOrbVisibility(); }
+function resetOrbPosition(){if(current){current.ui.fabPos={right:20,bottom:96};save(current,false);renderFab?.();refreshOrbVisibility();}}
+function setOrbVisible(value) { orbVisible=!!value; try{localStorage.setItem('pregnancy:orb-visible',orbVisible?'1':'0')}catch{} if(!orbVisible && current?.ui){current.ui.fabOpen=false;save(current,false)} if(orbVisible){resetOrbPosition();renderFab?.();} refreshOrbVisibility(); }
 function refreshPanel(){panelDirty=true;if(!entry?.isOpen())return;const top=entry.scroll.scrollTop;if(!pluginEnabled){entry.panel.textContent='插件已停用，原有档案保留。开启后继续使用。';panelDirty=false;return}if(!current){entry.panel.textContent='请先打开或创建一个聊天，再建立孕期档案。';panelDirty=false;return}if(!panelRender){const s=current;panelRender=mount(entry.panel,s,()=>save(s));}else panelRender();entry.scroll.scrollTop=top;panelDirty=false;}
 function openPanel(){entry?.open();}
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -43,7 +44,7 @@ function load() {
   current = null; render = refreshPanel; renderFab = null; panelRender = null; panelDirty = true; lastPrompt = null;
   if (h.available) h.setExtensionPrompt(KEY, '', 1, 0, false);
   if (!h.available || !h.chatMetadata) {
-    panel?.replaceChildren(); document.querySelector('#pg-fab-wrap')?.remove(); updateEntryStatus(); refreshPanel(); return;
+    panel?.replaceChildren(); document.querySelector('#pg-fab-wrap')?._pgPositionCleanup?.(); document.querySelector('#pg-fab-wrap')?.remove(); updateEntryStatus(); refreshPanel(); return;
   }
   current = ensureState(h.chatMetadata[KEY] ??= fresh());
   h.chatMetadata[KEY] = current;
@@ -109,7 +110,7 @@ function enqueueReceived(id) {
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.3.2',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible});
+  entry = makePregnancyEntry(target,{version:'3.3.3',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };

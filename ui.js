@@ -174,10 +174,24 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
 
   function applyPos() {
     const pos = s.ui?.fabPos || { right: 20, bottom: 24 };
-    wrap.style.right = `${Math.max(8, Math.min(window.innerWidth - 68, pos.right))}px`;
-    wrap.style.bottom = `${Math.max(8, Math.min(window.innerHeight - 68, pos.bottom))}px`;
+    const vv=window.visualViewport;
+    const w=Math.max(68,vv?.width||window.innerWidth||document.documentElement.clientWidth||320);
+    const h=Math.max(68,vv?.height||window.innerHeight||document.documentElement.clientHeight||480);
+    const finite=(value,fallback)=>Number.isFinite(Number(value))&&value!=null?Number(value):fallback;
+    const right=Math.max(8,Math.min(w-60,finite(pos.right,20)));
+    const bottom=Math.max(12,Math.min(h-60,finite(pos.bottom,96)));
+    wrap.style.setProperty('left',Math.max(0,(vv?.offsetLeft||0)+w-right-54)+'px','important');
+    wrap.style.setProperty('top',Math.max(0,(vv?.offsetTop||0)+h-bottom-54)+'px','important');
+    wrap.style.setProperty('right','auto','important');
+    wrap.style.setProperty('bottom','auto','important');
+    const pop=wrap.querySelector('.pg-fab-popover');
+    if(pop){pop.style.left=Math.max(8-(w-right-54),Math.min(0,w-(w-right-54)-Math.min(300,w-24)-8))+'px';pop.style.right='auto';pop.style.top=h-bottom-54<Math.min(260,h*.45)?'64px':'auto';pop.style.bottom=pop.style.top==='auto'?'64px':'auto';}
   }
-
+  wrap._pgPositionCleanup?.();
+  window.addEventListener('resize',applyPos);
+  window.visualViewport?.addEventListener('resize',applyPos);
+  window.visualViewport?.addEventListener('scroll',applyPos);
+  wrap._pgPositionCleanup=()=>{window.removeEventListener('resize',applyPos);window.visualViewport?.removeEventListener('resize',applyPos);window.visualViewport?.removeEventListener('scroll',applyPos)};
   function renderOrb() {
     ensureState(s);
     applyPos();
@@ -247,8 +261,8 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
       moved = false;
       startX = ev.clientX;
       startY = ev.clientY;
-      origRight = s.ui.fabPos.right;
-      origBottom = s.ui.fabPos.bottom;
+      origRight = Number.isFinite(Number(s.ui.fabPos.right)) ? Number(s.ui.fabPos.right) : 20;
+      origBottom = Number.isFinite(Number(s.ui.fabPos.bottom)) ? Number(s.ui.fabPos.bottom) : 96;
       orb.setPointerCapture?.(ev.pointerId);
     });
     orb.addEventListener('pointermove', ev => {
@@ -276,6 +290,7 @@ export function mountFloatingOrb(s, save, onExternalChange, openPanel) {
     });
 
     wrap.append(orb);
+    applyPos();
   }
 
   renderOrb();
