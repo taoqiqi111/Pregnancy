@@ -10,6 +10,9 @@ const KEY = 'pregnancy_v2';
 let current = null, render = null, renderFab = null, lastPrompt = null;
 let generation = 0, queue = Promise.resolve(), pending = null;
 let manualBusy = false;
+let receivingTimer=null, generating=false, scheduledIndex=null;
+function latestAI(h){for(let i=(h.chat?.length||0)-1;i>=0;i--){const m=h.chat[i];if(!m.is_user&&!m.is_system&&String(m.mes||'').trim())return i}return -1}
+function scheduleLatest(id,delay=900){const h=getHostContext();if(!pluginEnabled||!sameHost(h)||!current.judge?.autoRun)return;const n=Number(id);scheduledIndex=id!=null&&Number.isInteger(n)&&h.chat?.[n]&&!h.chat[n].is_user&&!h.chat[n].is_system?n:null;clearTimeout(receivingTimer);const epoch=generation;receivingTimer=setTimeout(()=>{if(epoch!==generation||generating)return;const hh=getHostContext();const i=scheduledIndex??latestAI(hh);if(i>=0&&i===latestAI(hh))enqueueReceived(i,false)},delay)}
 let activatedWorld=[];
 let entry = null, panelRender = null, panelDirty = true;
 let orbVisible = true, pluginEnabled = true;
@@ -39,8 +42,9 @@ function save(s = current, refreshOrb = true) {
   if (refreshOrb && orbVisible && pluginEnabled) renderFab?.();
   refreshOrbVisibility(); updateEntryStatus();
 }
-function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); manualBusy=false; entry?.setBusy?.(false); }
+function invalidate() { clearTimeout(receivingTimer); scheduledIndex=null; generation++; pending?.abort(); pending = null; queue = Promise.resolve(); manualBusy=false; entry?.setBusy?.(false); }
 function load() {
+  generating=false;
   activatedWorld=[];
   invalidate();
   const h = getHostContext();
@@ -89,7 +93,7 @@ function enqueueReceived(id, manual = false) {
     const log=(level,stage,detail)=>{if(sameHost(getHostContext(),s))appendJudgeLog(s,{level,stage,detail,floor:match.i})};
     if(isFloorExcluded(s,fid)){log('warn','跳过','此楼已排除追踪');save(s,false);render?.();return;}
     let frame = s.floorFrames.find(f => f.id === fid);
-    if(frame && !manual) return;
+    if(frame && !manual && !frame.retryable) return;
     log('info','开始', (manual?'立即推演':'自动追踪')+' · 正文 '+text.length+' 字符');
     const correctionOnly=!!(frame && manual && (frame.applied===true || frame.applied===undefined && !frame.retryable));
     if(manual && frame && s.floorFrames.at(-1)!==frame){log('warn','跳过','后面已有状态记录，请先回档');save(s,false);render?.();match.h.notify('后面已有状态记录，请先在时光机回档再推演该楼','info');return;}
@@ -150,13 +154,18 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.6.2',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.6.3',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
-  const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
+  const on = (name, fn, fallback) => { const event=h.eventTypes?.[name]||fallback;if(event)h.eventSource?.on(event,fn); };
   on('CHAT_CHANGED',load);
   h.eventSource?.on(h.eventTypes?.WORLDINFO_ENTRIES_LOADED||'worldinfo_entries_loaded',()=>{activatedWorld=[]});
-  h.eventSource?.on(h.eventTypes?.WORLD_INFO_ACTIVATED||'world_info_activated',entries=>{activatedWorld=Array.isArray(entries)?entries.filter(e=>e&&typeof e.content==='string').slice(0,30).map(e=>({world:String(e.world||''),comment:String(e.comment||''),content:e.content.slice(0,1000),disable:e.disable})):[]}); on('MESSAGE_RECEIVED',id=>enqueueReceived(id,false));
-  for (const name of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED']) on(name,reconcile);
+  h.eventSource?.on(h.eventTypes?.WORLD_INFO_ACTIVATED||'world_info_activated',entries=>{activatedWorld=Array.isArray(entries)?entries.filter(e=>e&&typeof e.content==='string').slice(0,30).map(e=>({world:String(e.world||''),comment:String(e.comment||''),content:e.content.slice(0,1000),disable:e.disable})):[]}); on('MESSAGE_RECEIVED',id=>scheduleLatest(id), 'message_received');
+  on('GENERATION_STARTED',()=>{generating=true;clearTimeout(receivingTimer)},'generation_started');
+  on('GENERATION_ENDED',()=>{generating=false;scheduleLatest(null,500)},'generation_ended');
+  on('GENERATION_STOPPED',()=>{generating=false;scheduleLatest(null,900)},'generation_stopped');
+  on('CHARACTER_MESSAGE_RENDERED',id=>scheduleLatest(id),'character_message_rendered');
+  on('MESSAGE_DELETED',reconcile,'message_deleted');
+  for(const name of ['MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED'])on(name,id=>{if(generating){scheduleLatest(id);return}reconcile();scheduleLatest(id)},name.toLowerCase());
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true }); else init();

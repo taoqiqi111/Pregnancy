@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pregnancy · 孕期档案 v3.6.2（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
+  <title>Pregnancy · 孕期档案 v3.6.3（酒馆自适应主题 · 三维子宫空间 · 人类综合生理）</title>
   <style>
     :root {
       --SmartThemeBodyColor: #dcdcd2;
@@ -59,7 +59,7 @@
       color: var(--SmartThemeBodyColor);
       cursor: pointer;
     }
-/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.6.2)
+/* Pregnancy · 孕期档案 — SillyTavern 原生主题自适应样式 (v3.6.3)
  * 全面绑定酒馆 --SmartTheme* CSS 变量，自动适配深色、浅色及毛玻璃等任意当前酒馆主题。
  */
 
@@ -586,7 +586,7 @@
   background: var(--pg-surface-soft);
 }
   
-/* v3.6.2: compact native entry, viewport-safe modal and mobile layouts */
+/* v3.6.3: compact native entry, viewport-safe modal and mobile layouts */
 .pg-entry-settings,.pg-shell-dialog { color:var(--SmartThemeBodyColor,#e2e0e8);font:inherit;text-shadow:none;box-sizing:border-box; }
 .pg-entry-settings { margin:6px 0;min-width:0;width:100%; }
 .pg-entry-summary { display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-width:0;padding:9px 10px;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:10px;font-weight:600; }
@@ -642,7 +642,7 @@
 @media(prefers-reduced-motion:reduce){.pg-entry-chevron,.pg-panel button,.pg-panel .pg-meter-fill{transition:none}}
 
 
-/* 3.6.2 — compact, flat workspace; local theme tokens only */
+/* 3.6.3 — compact, flat workspace; local theme tokens only */
 .pg-shell-dialog {width:min(940px,calc(100% - 20px));height:min(800px,calc(100dvh - 20px));background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));}
 .pg-shell-dialog,.pg-shell-dialog *,.pg-entry-settings,.pg-entry-settings *{text-shadow:none!important;-webkit-text-stroke-width:0!important}
 .pg-shell-dialog,.pg-panel{font-size:14px;line-height:1.5;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
@@ -710,7 +710,7 @@
 
 .pg-shell-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:8px 14px;border-bottom:1px solid var(--SmartThemeBorderColor,#8886);font-size:13px;flex:none}.pg-shell-controls label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0}.pg-shell-controls input{accent-color:var(--SmartThemeQuoteColor,#777)}.pg-shell-controls .pg-entry-status{border:0;padding:0;flex:1;min-width:100px;font-size:12px;text-align:right}.pg-shell-master input{appearance:none;width:32px;height:18px;border-radius:12px;background:#8888;position:relative;cursor:pointer;margin:0}.pg-shell-master input:checked{background:var(--SmartThemeQuoteColor,#555)}.pg-shell-master input:before{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:white;left:2px;top:2px}.pg-shell-master input:checked:before{left:16px}#pregnancy-v2-panel:not(.pg-panel){padding:16px}
 
-/* 3.6.2 Mobile viewport positioning */
+/* 3.6.3 Mobile viewport positioning */
 #pg-fab-wrap:not([hidden]){position:fixed!important;display:block!important;width:54px!important;height:54px!important;z-index:30000!important;overflow:visible!important;pointer-events:auto!important;visibility:visible!important;opacity:1!important;transform:none!important;margin:0!important}
 #pg-fab-wrap .pg-fab-orb{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;min-width:54px;min-height:54px;text-shadow:none!important;-webkit-text-stroke-width:0!important;box-shadow:0 2px 8px #0003}
 .pg-orb-reset{font:inherit;border:1px solid var(--SmartThemeBorderColor,#8886);border-radius:5px;color:inherit;background:transparent;padding:3px 6px;cursor:pointer}
@@ -718,17 +718,17 @@
 /* Original compact phone launcher */
 .pg-shell-dialog{width:min(420px,calc(100% - 16px));height:min(740px,calc(100dvh - 16px));border-radius:24px}.pg-shell-dialog .pg-shell-header{padding:10px 16px}.pg-phone-workspace{margin-top:16px;min-width:0}.pg-phone-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px;padding:12px 0 20px}.pg-panel .pg-phone-app{display:flex;flex-direction:column;align-items:center;gap:7px;background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;color:inherit}.pg-phone-app i{display:grid;place-items:center;width:52px;height:52px;border:1px solid var(--pg-border);border-radius:15px;background:var(--pg-accent-soft);color:var(--pg-text);font-size:21px}.pg-phone-appbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid var(--pg-border)}.pg-phone-workspace .pg-content{padding:0}.pg-phone-workspace .pg-grid-inputs{grid-template-columns:minmax(0,1fr)}#pg-fab-wrap .pg-fab-orb{border-radius:14px!important}.pg-fab-orb i{font-size:19px}.pg-shell-controls{gap:6px 10px}.pg-shell-controls .pg-entry-status{flex-basis:100%;text-align:left}.pg-panel .pg-phone-app:focus-visible{outline:2px solid currentColor}
 
-/* v3.6.2 compact floating summary */
+/* v3.6.3 compact floating summary */
 #pg-fab-wrap .pg-fab-popover{width:min(264px,calc(100vw - 24px));box-sizing:border-box;padding:12px;border-radius:12px;background:var(--SmartThemeFastUIBG,var(--SmartThemeBlurTintColor,#fff));color:var(--SmartThemeBodyColor,#333);font:13px/1.45 system-ui,sans-serif;text-shadow:none!important;box-shadow:0 3px 14px #0002}#pg-fab-wrap .pg-fab-popover *{text-shadow:none!important;-webkit-text-stroke-width:0!important}.pg-quick-head,.pg-quick-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}.pg-quick-head strong{font-size:14px}.pg-quick-value{font-size:24px;font-weight:650;margin:6px 0;font-variant-numeric:tabular-nums}.pg-quick-meta small{font-size:11px;color:inherit!important;opacity:.85}.pg-quick-actions{display:grid;grid-template-columns:1fr auto;gap:6px;border-top:1px solid var(--SmartThemeBorderColor,#8885);padding-top:9px;margin-top:10px}.pg-quick-actions button{font:inherit;min-height:32px;border-radius:6px;padding:5px 9px;background:transparent;color:inherit}.pg-quick-actions button:first-child{font-weight:600}
 
-/* v3.6.2 diagnostics */
+/* v3.6.3 diagnostics */
 .pg-diagnostic{border-bottom:1px solid var(--pg-border);padding:8px 0;min-width:0}.pg-diagnostic-title{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}.pg-diagnostic-title strong{font-size:13px}.pg-diagnostic-title small{font-size:11px;white-space:nowrap}.pg-diagnostic-detail{font-size:12px;line-height:1.6;padding:8px 0 2px;overflow-wrap:anywhere;white-space:pre-wrap}
 
 </style>
 </head>
 <body>
   <div class="st-sim-bar">
-    <span>🎨 <strong>Pregnancy v3.6.2</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
+    <span>🎨 <strong>Pregnancy v3.6.3</strong> · 兼容 SillyTavern / TauriTavern / Luker · 自动跟随当前酒馆主题</span>
     <label>预览模拟酒馆主题：
       <select id="st-theme-sim">
         <option value="st-dark">酒馆默认暗色 (Dark)</option>
@@ -3298,6 +3298,17 @@ function selectTrackingTargets(profiles, message, previousUser=''){
   return [];
 }
 
+function explicitHalfWeek(text){
+ const nums={'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+ const number=s=>/^\d+$/.test(s)?+s:s.includes('十')?((s.split('十')[0]?nums[s.split('十')[0]]:1)*10+(nums[s.split('十')[1]]||0)):nums[s];
+ const values=[];
+ for(const clause of String(text||'').split(/[。！？；\n，,]/)){
+ if(/假如|如果|预计|计划|曾经|回忆|可能|尚未|之前|以后|目标|假设/.test(clause))continue;
+ for(const m of clause.matchAll(/(?:孕龄|孕周|怀孕|妊娠|孕|满|已达|已经)\s*([0-9一二两三四五六七八九十]+)\s*周半|([0-9一二两三四五六七八九十]+)\s*周半(?=.{0,12}(?:孕腹|孕肚|小腹|妊娠))/g)){
+ const w=number(m[1]||m[2]);if(w>=2&&w<=44)values.push(w*7+3);
+ }}
+ return [...new Set(values)].length===1?values[0]:null;
+}
 function parseExplicitStatus(messageText){
   const text=String(messageText||'');
   const clauses=text.split(/[。！？!?；;\n，,]+/).map(x=>x.trim()).filter(Boolean);
@@ -3332,7 +3343,7 @@ function parseExplicitStatus(messageText){
       else if(!uncertain.test(clause)&&!/(?:担心|预防|询问|会不会|是否|注意|风险|警惕)/.test(clause)){if(!addSymptoms.includes(sym))addSymptoms.push(sym);}
     }
   }
-  return {daysPassed,observedGestationDays,observedCycleDay,addSymptoms:addSymptoms.filter(x=>!removeSymptoms.includes(x)),removeSymptoms};
+  return {daysPassed,observedGestationDays:observedGestationDays??explicitHalfWeek(text),observedCycleDay,addSymptoms:addSymptoms.filter(x=>!removeSymptoms.includes(x)),removeSymptoms};
 }
 
 function detectConfirmedPregnancy(text){
@@ -3647,7 +3658,7 @@ async function runJudgePipeline({
     verdict.addSymptoms = Array.isArray(verdict.addSymptoms) ? verdict.addSymptoms.filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(0,20) : [];
     verdict.eventNote = typeof verdict.eventNote==='string' ? verdict.eventNote.slice(0,500) : '';
     if(correctionOnly){verdict.daysPassed=0;verdict.conceptionEvent=false;verdict.advanceLabor=false;verdict.sexRevealed=false;verdict.addSymptoms=[];verdict.removeSymptoms=[];verdict.eventNote='';}
-    const explicitGest=verdict.observedGestationDays??direct.age;
+    const explicitGest=verdict.observedGestationDays??parseExplicitStatus(messageText).observedGestationDays??direct.age;
     if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)&&Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&typeof applyActions.startPregnancy==='function'){
       applyActions.startPregnancy(profile,explicitGest,1);profile.known=verdict.revealedKnown===true||direct.confirmed;logs.push('正文确认妊娠，建立孕龄 '+Math.floor(explicitGest/7)+'周+'+explicitGest%7+'天档案（胎数暂按单胎）');
     }else if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)){logs.push('正文确认妊娠，但孕龄未明确，请补录孕龄');}
@@ -4075,7 +4086,7 @@ function rollbackDeleted(s, chat) {
   return first < 0 ? null : restoreFloorFrame(s, first, s.autoRollback !== false);
 }
 
-// Fictional roleplay state engine v3.6.2. No real-world clinical prediction or diagnosis.
+// Fictional roleplay state engine v3.6.3. No real-world clinical prediction or diagnosis.
 const VERSION = 3;
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
@@ -5697,7 +5708,7 @@ function mount(root, s, save) {
   return render;
 }
 
-function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.6.2",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
+function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.6.3",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const status=e('small','pg-entry-status','请先进入聊天');

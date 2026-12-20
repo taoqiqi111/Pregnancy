@@ -68,6 +68,17 @@ export function selectTrackingTargets(profiles, message, previousUser=''){
   return [];
 }
 
+function explicitHalfWeek(text){
+ const nums={'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+ const number=s=>/^\d+$/.test(s)?+s:s.includes('十')?((s.split('十')[0]?nums[s.split('十')[0]]:1)*10+(nums[s.split('十')[1]]||0)):nums[s];
+ const values=[];
+ for(const clause of String(text||'').split(/[。！？；\n，,]/)){
+ if(/假如|如果|预计|计划|曾经|回忆|可能|尚未|之前|以后|目标|假设/.test(clause))continue;
+ for(const m of clause.matchAll(/(?:孕龄|孕周|怀孕|妊娠|孕|满|已达|已经)\s*([0-9一二两三四五六七八九十]+)\s*周半|([0-9一二两三四五六七八九十]+)\s*周半(?=.{0,12}(?:孕腹|孕肚|小腹|妊娠))/g)){
+ const w=number(m[1]||m[2]);if(w>=2&&w<=44)values.push(w*7+3);
+ }}
+ return [...new Set(values)].length===1?values[0]:null;
+}
 function parseExplicitStatus(messageText){
   const text=String(messageText||'');
   const clauses=text.split(/[。！？!?；;\n，,]+/).map(x=>x.trim()).filter(Boolean);
@@ -102,7 +113,7 @@ function parseExplicitStatus(messageText){
       else if(!uncertain.test(clause)&&!/(?:担心|预防|询问|会不会|是否|注意|风险|警惕)/.test(clause)){if(!addSymptoms.includes(sym))addSymptoms.push(sym);}
     }
   }
-  return {daysPassed,observedGestationDays,observedCycleDay,addSymptoms:addSymptoms.filter(x=>!removeSymptoms.includes(x)),removeSymptoms};
+  return {daysPassed,observedGestationDays:observedGestationDays??explicitHalfWeek(text),observedCycleDay,addSymptoms:addSymptoms.filter(x=>!removeSymptoms.includes(x)),removeSymptoms};
 }
 
 export function detectConfirmedPregnancy(text){
@@ -404,7 +415,7 @@ export async function runJudgePipeline({
     verdict.addSymptoms = Array.isArray(verdict.addSymptoms) ? verdict.addSymptoms.filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(0,20) : [];
     verdict.eventNote = typeof verdict.eventNote==='string' ? verdict.eventNote.slice(0,500) : '';
     if(correctionOnly){verdict.daysPassed=0;verdict.conceptionEvent=false;verdict.advanceLabor=false;verdict.sexRevealed=false;verdict.addSymptoms=[];verdict.removeSymptoms=[];verdict.eventNote='';}
-    const explicitGest=verdict.observedGestationDays??direct.age;
+    const explicitGest=verdict.observedGestationDays??parseExplicitStatus(messageText).observedGestationDays??direct.age;
     if(observedDate)verdict.daysPassed=plan.days;
     if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)&&Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&typeof applyActions.startPregnancy==='function'){
       applyActions.startPregnancy(profile,explicitGest,1);profile.known=verdict.revealedKnown===true||direct.confirmed;logs.push('正文确认妊娠，建立孕龄 '+Math.floor(explicitGest/7)+'周+'+explicitGest%7+'天档案（胎数暂按单胎）');
