@@ -459,7 +459,7 @@ export function mount(root, s, save) {
       let newCount = Math.max(1, p.fetuses.length || 1);
       g.append(
         field('角色名', p.name, v => (p.name = v.trim() || p.name), 'text', '', true),
-        field('虚拟剧情起始日', p.startDate, v => (p.startDate = v || '2026-01-01'), 'date', '', true),
+        field('虚拟剧情起始日', p.startDate, v => {p.startDate=v||'2026-01-01';delete p.storyDate}, 'date', '', true),
         field('生理周期长度（天）', p.cycleLength, v => (p.cycleLength = Math.max(15, Math.min(90, Number(v) || 28))), 'number', '', true),
         field('当前孕日（LMP起算）', p.day, v => (p.day = Math.max(0, Math.min(315, Math.trunc(Number(v) || 0)))), 'number', '', true),
         field('新档胎数', newCount, v => (newCount = Math.max(1, Math.min(8, Math.trunc(Number(v) || 1)))), 'number')

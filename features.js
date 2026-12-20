@@ -56,6 +56,7 @@ export function addDaysIso(iso, offset) {
 }
 
 export function currentFictionDate(profile) {
+  if(profile.storyDate)return profile.storyDate;
   const base = profile.startDate || '2026-01-01';
   const offset =
     profile.stage === 'cycle'
@@ -164,3 +165,19 @@ export async function loadBoundStoryContext(raw,p,activated=[]){
  for(const name of [...names].slice(0,4)){try{const data=await raw.loadWorldInfo(name);for(const [uid,e] of Object.entries(data?.entries||{})){if(e.constant===true||(p.bindings?.worldEntries||[]).some(w=>w.book===name&&(String(w.uid)===uid||w.key===e.comment)))entries.push({...e,world:name});}}catch{}}
  return collectStoryContext(raw,p,[...activated,...entries]);
 }
+
+export function parseStoryDate(text){
+ const candidates=[];
+ for(const line of String(text||'').split(/\n/)){
+  if(/回忆|曾经|出生于|预计|假如|如果|计划|历史日期|预产期|末次月经|上次|明年|去年/.test(line))continue;
+  for(const m of line.matchAll(/(\d{4})\s*(?:年|[-/.])\s*(\d{1,2})\s*(?:月|[-/.])\s*(\d{1,2})(?:日|号)?(?!\d)/g)){
+   const y=+m[1],mo=+m[2],d=+m[3],dt=new Date(Date.UTC(y,mo-1,d));
+   if(y<1000||y>9999||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)continue;
+   const header=/剧情(?:日期|时间|日)|当前(?:日期|时间)|时间[：:]|日期[：:]|CH\d+|场景[：:]|行动档案/.test(line)||/^\s*[\[【<|｜\s]*\d{4}/.test(line)||/\d{1,2}:\d{2}/.test(line);
+   candidates.push({iso:dt.toISOString().slice(0,10),header});
+  }
+ }
+ const preferred=candidates.filter(x=>x.header),dates=[...new Set((preferred.length?preferred:candidates).map(x=>x.iso))];
+ return dates.length===1?dates[0]:null;
+}
+export function datePlan(profile,date){if(!date)return {days:null,reason:''};if(!profile.storyDate)return {days:0,reason:'首次校准日期，不按年份差推进'};const n=Math.round((Date.parse(date+'T00:00:00Z')-Date.parse(profile.storyDate+'T00:00:00Z'))/86400000);if(!Number.isFinite(n)||n<0)return {days:0,reason:'正文日期早于当前时间轴，仅校准日期，不倒减孕龄'};if(n>365||(['pregnancy','labor'].includes(profile.stage)&&profile.day+n>321))return {days:0,reason:'日期跨度与当前档案不符，仅校准日期，请核对孕龄'};return {days:n,reason:n?'按正文日期差推进 '+n+' 天':'同一剧情日期，不重复推进'};}

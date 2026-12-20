@@ -2,6 +2,7 @@
 // Runs in background after each AI reply (MESSAGE_RECEIVED) without polluting main chat text.
 // System prompt stays strictly in background and is never rendered in frontend UI.
 
+import { parseStoryDate, datePlan, addDaysIso } from './features.js';
 import { rollPool, resolveConception } from './dice.js';
 import { HUMAN_TOOL_DEFINITIONS, dispatchToolCalls } from './human-bio.js';
 
@@ -293,7 +294,8 @@ export async function runJudgePipeline({
   signal,
   correctionOnly = false,
   storyContext = null,
-  onDiagnostic = () => {}
+  onDiagnostic = () => {},
+  storyDateText = messageText
 }) {
   if(signal?.aborted) throw new Error("推演已取消");
   const cfg = ensureJudgeConfig(state.judge);
@@ -302,6 +304,9 @@ export async function runJudgePipeline({
   onDiagnostic('info','模式选择',effectiveMode==='api'?'独立 API · '+diagnosticText(selected?.model):'本地规则');
   const packet = rollPool(correctionOnly?JSON.parse(JSON.stringify(state.dice)):state.dice, false);
   const direct=detectConfirmedPregnancy(messageText);
+  const observedDate=parseStoryDate(storyDateText);
+  const plan=datePlan(profile,observedDate);
+  if(observedDate)onDiagnostic('info','日期识别',observedDate+' · '+plan.reason);
   let verdict = null;
   let toolResults = [];
   let source = 'local';
@@ -316,7 +321,7 @@ export async function runJudgePipeline({
           temperature: Number(ch.temperature ?? 0.2),
           max_tokens: Number(ch.maxTokens ?? 700),
           messages: [
-            { role: 'system', content: buildJudgeSystemPrompt(cfg.toolCalling&&!correctionOnly)+(correctionOnly?'\n本轮为已处理楼层的安全复核，只提取当前明确的绝对孕龄、周期日及已知妊娠，不执行相对时间、受孕判定、分娩推进、症状变化或工具。':'') },
+            { role: 'system', content: buildJudgeSystemPrompt(cfg.toolCalling&&!correctionOnly&&!observedDate)+(correctionOnly?'\n本轮为已处理楼层的安全复核，只提取当前明确的绝对孕龄、周期日及已知妊娠，不执行相对时间、受孕判定、分娩推进、症状变化或工具。':'') },
             {
               role: 'user',
               content: JSON.stringify({
@@ -342,7 +347,7 @@ export async function runJudgePipeline({
             }
           ]
         };
-        if (cfg.toolCalling && !correctionOnly) {
+        if (cfg.toolCalling && !correctionOnly && !observedDate) {
           body.tools = HUMAN_TOOL_DEFINITIONS;
           body.tool_choice = 'auto';
         }
@@ -363,7 +368,7 @@ export async function runJudgePipeline({
         if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口返回 JSON，但缺少 choices；请检查 OpenAI 兼容性');
         if(signal?.aborted) throw new Error("推演已取消");
         const msgObj = data?.choices?.[0]?.message || {};
-        if (!correctionOnly && Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
+        if (!correctionOnly && !observedDate && Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
           toolResults = dispatchToolCalls(profile, msgObj.tool_calls, applyActions);
           source = `API ToolCall (${ch.name})`;
         }
@@ -400,6 +405,7 @@ export async function runJudgePipeline({
     verdict.eventNote = typeof verdict.eventNote==='string' ? verdict.eventNote.slice(0,500) : '';
     if(correctionOnly){verdict.daysPassed=0;verdict.conceptionEvent=false;verdict.advanceLabor=false;verdict.sexRevealed=false;verdict.addSymptoms=[];verdict.removeSymptoms=[];verdict.eventNote='';}
     const explicitGest=verdict.observedGestationDays??direct.age;
+    if(observedDate)verdict.daysPassed=plan.days;
     if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)&&Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&typeof applyActions.startPregnancy==='function'){
       applyActions.startPregnancy(profile,explicitGest,1);profile.known=verdict.revealedKnown===true||direct.confirmed;logs.push('正文确认妊娠，建立孕龄 '+Math.floor(explicitGest/7)+'周+'+explicitGest%7+'天档案（胎数暂按单胎）');
     }else if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)){logs.push('正文确认妊娠，但孕龄未明确，请补录孕龄');}
@@ -450,6 +456,7 @@ export async function runJudgePipeline({
     }
   }
 
+  if(observedDate){profile.storyDate=observedDate;const offset=profile.stage==='cycle'?Math.max(0,(profile.cycleDay||1)-1):profile.stage==='postpartum'?(profile.day||280)+(profile.postpartum||0):profile.day||0;profile.startDate=addDaysIso(observedDate,-offset);logs.push('剧情日期同步 '+observedDate+'（'+plan.reason+'）');}
   applyExam(profile, parseExam(messageText), logs);
   if(verdict?.exam && source!=='local')applyExam(profile,verdict.exam,logs);
   cfg.lastRunAt = new Date().toLocaleTimeString();

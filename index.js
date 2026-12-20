@@ -114,7 +114,7 @@ function enqueueReceived(id, manual = false) {
         const storyContext=work.judge.readStoryContext===false?null:await loadBoundStoryContext(match.h.raw,p,worldForFloor);
         log('info','背景读取',storyContext?'角色卡 '+storyContext.character.length+' · 世界书条目 '+storyContext.world.length:'已关闭背景读取');
         if(!live()||controller.signal.aborted)return;
-        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly,storyContext,onDiagnostic:log});
+        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly,storyContext,onDiagnostic:log,storyDateText:text});
         summaries.push(p.name+'：'+res.summary);
       }
       if(!live()||controller.signal.aborted||!s.floorFrames.includes(frame)||isFloorExcluded(s,fid))return;
@@ -150,7 +150,7 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.6.1',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.6.2',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };

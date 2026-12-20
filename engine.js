@@ -8,7 +8,7 @@ import {
 } from './obstetrics.js';
 import { createDiceState, ensureDiceState } from './dice.js';
 import { createJudgeConfig, ensureJudgeConfig } from './judge-api.js';
-import { evaluateAchievements, resolveBoundCardDescription } from './features.js';
+import { evaluateAchievements, resolveBoundCardDescription, addDaysIso } from './features.js';
 import { createHumanBio, ensureHumanBio, recalcHumanPhysiology, assessDystocia } from './human-bio.js';
 import { computeUterus3D } from './uterus-3d.js';
 import { normalizeFloorFrames } from './rollback.js';
@@ -183,6 +183,7 @@ export function restore(s, i) {
 
 export function advance(p, n) {
   n = Math.max(0, Math.min(3650, Math.trunc(Number(n) || 0)));
+  if(p.storyDate)p.storyDate=addDaysIso(p.storyDate,n);
   if (p.stage === 'cycle') p.cycleDay = ((p.cycleDay - 1 + n) % p.cycleLength) + 1;
   else if (p.stage === 'pregnancy' || p.stage === 'labor') p.day += n;
   else if (p.stage === 'postpartum') p.postpartum += n;
