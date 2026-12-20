@@ -627,7 +627,7 @@ export function mount(root, s, save) {
       const impact=maternalFetalImpact(p);
       const names={mood:'心情',rest:'休息',nutrition:'营养',health:'健康',support:'照顾与支持'};
       const opts={mood:['平静','愉悦','焦虑','悲伤','愤怒','恐惧'],rest:['充足','不足'],nutrition:['充足','不足'],health:['稳定','不适','明确疾病或损伤'],support:['有支持','缺少支持']};
-      for(const [key,label] of Object.entries(names)){const line=row(el('span',label),el('strong',impact.maternal[key]));impactCard.append(line);}
+      for(const [key,label] of Object.entries(names)){const line=row(el('span',label),el('strong',impact.maternal[key]==='未记录'?(p.bio?.subjectiveReview?.complete?'本轮无明确新线索':'待补录'):impact.maternal[key]));impactCard.append(line);}
       impactCard.append(el('h4',impact.level));for(const note of impact.notes)impactCard.append(el('small',note));
       impactCard.append(el('small','剧情参考：不自动修改胎心、胎重、羊水实测记录，不预测真实胎儿损伤。'));
 
@@ -1260,9 +1260,11 @@ export function mount(root, s, save) {
     if (activeTab === 'humanbio') {
       const awarenessCard=section('母胎感知与心理');
       const awareness=normalizeFetalAwareness(p.bio?.fetalAwareness);
-      awarenessCard.append(el('small','角色主观体验，与胎儿客观检查数据分离。'));
+      const review=p.bio?.subjectiveReview;
+      const missingText=review?.complete?'本轮无明确新线索':review?'尚无可靠记录（检查未完整）':'待推演补录';
+      awarenessCard.append(el('small','角色主观体验，与胎儿客观检查数据分离。'+(review?' 最近检查：'+review.mode+(review.complete?' · 已逐项核查':' · 部分记录'):' 点击立即推演补录。')));
       for(const [label,value] of [['胎动感知',awareness.movement],['身体感受',awareness.sensation],['对胎儿情感',p.known?awareness.attitude:'妊娠尚未知晓'],['内心想法',p.known?awareness.thought:''],['行动意愿',p.known?awareness.intention:'']]){
-        const fieldBox=el('div',null,'pg-awareness-field');fieldBox.append(el('small',label),el('div',value||'未记录'));awarenessCard.append(fieldBox);
+        const fieldBox=el('div',null,'pg-awareness-field');fieldBox.append(el('small',label),el('div',!value||value==='未记录'?missingText:value));awarenessCard.append(fieldBox);
       }
       if(awareness.movement==='较平时减少')awarenessCard.append(el('small','正文记录胎动较平时减少；仅提示剧情关注，不能据此判定胎儿状况。'));
       const history=el('details');history.append(el('summary','感知变化记录（'+awareness.history.length+'）'));for(const item of awareness.history){history.append(el('small',(item.date||('孕第'+(item.day??'—')+'天'))+' · '+item.summary));}awarenessCard.append(history);
