@@ -79,7 +79,7 @@ function explicitHalfWeek(text){
  }}
  return [...new Set(values)].length===1?values[0]:null;
 }
-function parseExplicitStatus(messageText){
+export function parseExplicitStatus(messageText){
   const text=String(messageText||'');
   const clauses=text.split(/[。！？!?；;\n，,]+/).map(x=>x.trim()).filter(Boolean);
   const uncertain=/(?:假设|如果|假如|计划|打算|可能|也许|猜测|想象|曾经|回忆|梦见|尚未|并未|没有|不确定|否认|不是|不会|未曾)/;
@@ -473,4 +473,15 @@ export async function runJudgePipeline({
   cfg.lastRunAt = new Date().toLocaleTimeString();
   cfg.lastSummary = logs.join('；') || (correctionOnly?'此楼已处理，未发现需要校准的绝对状态；未重复推进时间':'本轮正文无显著生理状态变更');
   return { source, verdict, toolResults, summary: cfg.lastSummary, dice: packet };
+}
+
+// Deterministic absolute observations; never need a secondary API.
+export function syncAbsoluteStory(profile,text,dateText,advanceDays){
+ const date=parseStoryDate(dateText), age=parseExplicitStatus(text).observedGestationDays;
+ const plan=datePlan(profile,date), before=profile.day, oldDate=profile.storyDate;
+ const validAge=['pregnancy','labor'].includes(profile.stage)&&Number.isInteger(age)&&age>=14&&age<=321;
+ if(validAge&&age>profile.day)advanceDays(profile,age-profile.day);
+ else if(!validAge&&date&&plan.days>0)advanceDays(profile,plan.days);
+ if(date){profile.storyDate=date;const offset=profile.stage==='cycle'?Math.max(0,(profile.cycleDay||1)-1):profile.stage==='postpartum'?(profile.day||280)+(profile.postpartum||0):profile.day||0;profile.startDate=addDaysIso(date,-offset);}
+ return {changed:before!==profile.day||oldDate!==profile.storyDate||(!validAge&&date&&plan.days>0),date,age,summary:[date?'剧情日期 '+date:null,validAge?'正文孕龄 '+Math.floor(age/7)+'周+'+age%7+'天':null,date?plan.reason:null].filter(Boolean).join('；')};
 }

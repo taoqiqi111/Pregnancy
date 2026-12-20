@@ -1,7 +1,7 @@
 import { fresh, ensureState, prompt, advance, start, applyConceptionResult, nextLabor, syncAchievements } from './engine.js';
 import { mount, mountFloatingOrb } from './ui.js';
 import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
-import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy, appendJudgeLog } from './judge-api.js';
+import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy, appendJudgeLog, syncAbsoluteStory } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
 import { loadBoundStoryContext } from './features.js';
 import { makePregnancyEntry } from './entry-ui.js';
@@ -11,8 +11,11 @@ let current = null, render = null, renderFab = null, lastPrompt = null;
 let generation = 0, queue = Promise.resolve(), pending = null;
 let manualBusy = false;
 let receivingTimer=null, generating=false, scheduledIndex=null;
+let observedFloor=null, stableSince=0, attemptedFloor=null, previewShown=false;
+function hostGenerating(h){if(typeof h.raw?.isGenerating==='boolean')return h.raw.isGenerating;const stop=document.querySelector('#mes_stop');return stop?stop.getClientRects().length>0&&getComputedStyle(stop).visibility!=='hidden':generating;}
+function watchCurrentFloor(){const h=getHostContext();if(!pluginEnabled||!sameHost(h)||!current.judge?.autoRun)return;const i=latestAI(h);if(i<0)return;const m=h.chat[i], text=String(m.mes||'');const signature=JSON.stringify([i,m.swipe_id??0,text]);if(signature!==observedFloor){observedFloor=signature;stableSince=Date.now();}const busy=hostGenerating(h);if(busy){const p=current.profiles.find(x=>x.id===current.active);const target=selectTrackingTargets(current.profiles,m).find(x=>x.id===p?.id);if(target&&p){const copy=clone(p);const result=syncAbsoluteStory(copy,target.text,text,advance);const orb=document.querySelector('#pg-fab-wrap .pg-fab-orb span');if(orb&&result.changed){orb.textContent=copy.stage==='cycle'?'D'+copy.cycleDay:copy.stage==='postpartum'?'产'+copy.postpartum+'d':Math.floor(copy.day/7)+'w+'+copy.day%7+'*';orb.title='正文实时预览，回复结束后保存';previewShown=true;}}return;}if(previewShown){previewShown=false;renderFab?.();}if(Date.now()-stableSince<1500||attemptedFloor===signature||pending||manualBusy)return;attemptedFloor=signature;generating=false;enqueueReceived(i,false);}
 function latestAI(h){for(let i=(h.chat?.length||0)-1;i>=0;i--){const m=h.chat[i];if(!m.is_user&&!m.is_system&&String(m.mes||'').trim())return i}return -1}
-function scheduleLatest(id,delay=900){const h=getHostContext();if(!pluginEnabled||!sameHost(h)||!current.judge?.autoRun)return;const n=Number(id);scheduledIndex=id!=null&&Number.isInteger(n)&&h.chat?.[n]&&!h.chat[n].is_user&&!h.chat[n].is_system?n:null;clearTimeout(receivingTimer);const epoch=generation;receivingTimer=setTimeout(()=>{if(epoch!==generation||generating)return;const hh=getHostContext();const i=scheduledIndex??latestAI(hh);if(i>=0&&i===latestAI(hh))enqueueReceived(i,false)},delay)}
+function scheduleLatest(id,delay=900){const h=getHostContext();if(!pluginEnabled||!sameHost(h)||!current.judge?.autoRun)return;const n=Number(id);scheduledIndex=id!=null&&Number.isInteger(n)&&h.chat?.[n]&&!h.chat[n].is_user&&!h.chat[n].is_system?n:null;clearTimeout(receivingTimer);const epoch=generation;receivingTimer=setTimeout(()=>{if(epoch!==generation||hostGenerating(getHostContext()))return;const hh=getHostContext();const i=scheduledIndex??latestAI(hh);if(i>=0&&i===latestAI(hh))watchCurrentFloor()},delay)}
 let activatedWorld=[];
 let entry = null, panelRender = null, panelDirty = true;
 let orbVisible = true, pluginEnabled = true;
@@ -44,7 +47,7 @@ function save(s = current, refreshOrb = true) {
 }
 function invalidate() { clearTimeout(receivingTimer); scheduledIndex=null; generation++; pending?.abort(); pending = null; queue = Promise.resolve(); manualBusy=false; entry?.setBusy?.(false); }
 function load() {
-  generating=false;
+  generating=false;observedFloor=null;attemptedFloor=null;stableSince=0;previewShown=false;
   activatedWorld=[];
   invalidate();
   const h = getHostContext();
@@ -93,9 +96,10 @@ function enqueueReceived(id, manual = false) {
     const log=(level,stage,detail)=>{if(sameHost(getHostContext(),s))appendJudgeLog(s,{level,stage,detail,floor:match.i})};
     if(isFloorExcluded(s,fid)){log('warn','跳过','此楼已排除追踪');save(s,false);render?.();return;}
     let frame = s.floorFrames.find(f => f.id === fid);
-    if(frame && !manual && !frame.retryable) return;
+    const existingApplied=!!(frame&&!frame.retryable);
+    if(existingApplied&&!manual){if(s.floorFrames.at(-1)!==frame)return;const needs=selectTrackingTargets(s.profiles,match.h.chat[match.i]).some(t=>{const p=clone(s.profiles.find(x=>x.id===t.id));return syncAbsoluteStory(p,t.text,text,advance).changed});if(!needs)return;}
     log('info','开始', (manual?'立即推演':'自动追踪')+' · 正文 '+text.length+' 字符');
-    const correctionOnly=!!(frame && manual && (frame.applied===true || frame.applied===undefined && !frame.retryable));
+    const correctionOnly=!!(frame && (manual||existingApplied) && (frame.applied===true || frame.applied===undefined && !frame.retryable));
     if(manual && frame && s.floorFrames.at(-1)!==frame){log('warn','跳过','后面已有状态记录，请先回档');save(s,false);render?.();match.h.notify('后面已有状态记录，请先在时光机回档再推演该楼','info');return;}
     if(!frame){if(!captureFloor(s,match.h.chat,match.i))return;frame=s.floorFrames.find(f=>f.id===fid);}
     if(!frame)return;
@@ -106,6 +110,9 @@ function enqueueReceived(id, manual = false) {
     if(manual && !targets.length){const selected=s.profiles.find(p=>p.id===s.active);if(selected)targets=[{id:selected.id,text,context:previous?.mes||''}];}
     if(!targets.length){log('warn','人物识别','无法唯一归属人物，请检查姓名或角色绑定');frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
     log('info','人物识别',targets.map(t=>s.profiles.find(p=>p.id===t.id)?.name||'未知').join('、'));
+    let localChanged=false;
+    for(const item of targets){const p=s.profiles.find(x=>x.id===item.id);if(!p)continue;const result=syncAbsoluteStory(p,item.text,text,advance);if(result.changed){localChanged=true;log('success','本地日期与孕龄同步',p.name+'：'+result.summary);}}
+    if(localChanged){frame.applied=true;frame.retryable=false;frame.note='已本地同步绝对日期及孕龄';save(s);render?.();}
     const baseline=JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel]);
     const work={profiles:clone(s.profiles),active:s.active,dice:clone(s.dice),judge:clone(s.judge)};
     const controller=new AbortController();pending=controller;
@@ -133,7 +140,7 @@ function enqueueReceived(id, manual = false) {
       s.judge.lastStatus=(correctionOnly?'状态校准完成':'正文追踪完成')+' · '+targets.length+' 位角色';
       frame.applied=true;frame.retryable=false;frame.note=s.judge.lastSummary;log('success','状态更新',s.judge.lastSummary);save(s);render?.();if(manual)match.h.notify(s.judge.lastStatus+'：'+s.judge.lastSummary,'info');
     }catch(e){
-      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){log('error','推演失败',(e?.code?'['+e.code+'] ':'')+String(e?.message||e));frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();if(manual)match.h.notify('推演失败：'+s.judge.lastStatus,'warning');}
+      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){log('error','推演失败',(e?.code?'['+e.code+'] ':'')+String(e?.message||e));frame.note=localChanged?'独立API失败；本地日期和孕龄已保存':'推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();if(manual)match.h.notify('推演失败：'+s.judge.lastStatus,'warning');}
     } finally { if (pending === controller) pending = null; if(sameHost(getHostContext(),s)){if(controller.signal.aborted)log('warn','取消','请求已取消，结果未提交');save(s,false);render?.();} }
   });
   return queue;
@@ -154,7 +161,7 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.6.3',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.6.4',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn, fallback) => { const event=h.eventTypes?.[name]||fallback;if(event)h.eventSource?.on(event,fn); };
@@ -165,7 +172,9 @@ function init() {
   on('GENERATION_ENDED',()=>{generating=false;scheduleLatest(null,500)},'generation_ended');
   on('GENERATION_STOPPED',()=>{generating=false;scheduleLatest(null,900)},'generation_stopped');
   on('CHARACTER_MESSAGE_RENDERED',id=>scheduleLatest(id),'character_message_rendered');
-  on('MESSAGE_DELETED',reconcile,'message_deleted');
+  on('MESSAGE_DELETED',()=>{reconcile();observedFloor=null;attemptedFloor=null},'message_deleted');
+  setInterval(()=>{try{watchCurrentFloor()}catch(e){reportError(e)}},1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchCurrentFloor()});
   for(const name of ['MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED'])on(name,id=>{if(generating){scheduleLatest(id);return}reconcile();scheduleLatest(id)},name.toLowerCase());
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true }); else init();
