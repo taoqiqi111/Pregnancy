@@ -1,5 +1,5 @@
 /* Native magic-wand entry and responsive panel shell. */
-export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.4.0",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset}={}){
+export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.4.1",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const status=e('small','pg-entry-status','请先进入聊天');
@@ -10,7 +10,7 @@ export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.4.0",in
   const dialog=e('dialog','pg-shell-dialog');dialog.id='pregnancy-v2-dialog';dialog.setAttribute('aria-labelledby','pg-shell-title');
   const header=e('header','pg-shell-header'), heading=e('strong',null,'孕期档案');heading.id='pg-shell-title';
   const close=b('×','pg-shell-close');close.setAttribute('aria-label','关闭孕期档案');
-  header.append(heading,e('small','pg-entry-version','v'+version),close); const controls=e('div','pg-shell-controls');const reset=b('复位悬浮球','pg-orb-reset');reset.addEventListener('click',()=>onOrbReset?.());controls.append(enabledLabel,label,reset,status);
+  header.append(heading,e('small','pg-entry-version','v'+version),close); const controls=e('div','pg-shell-controls');const reset=b('复位悬浮球','pg-orb-reset');reset.addEventListener('click',()=>onOrbReset?.());const sync=b('同步最近正文','pg-orb-reset');sync.addEventListener('click',()=>onSync?.());if(onSync)controls.append(enabledLabel,label,reset,sync,status);else controls.append(enabledLabel,label,reset,status);
   const scroll=e('div','pg-shell-scroll'),panel=e('div');panel.id='pregnancy-v2-panel';scroll.append(panel);dialog.append(header,controls,scroll);document.body.append(dialog);
   let opener=null;
   const isOpen=()=>dialog.hasAttribute('open');

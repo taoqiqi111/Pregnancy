@@ -1,7 +1,7 @@
-import { fresh, ensureState, prompt, advance, applyConceptionResult, nextLabor, syncAchievements } from './engine.js';
+import { fresh, ensureState, prompt, advance, start, applyConceptionResult, nextLabor, syncAchievements } from './engine.js';
 import { mount, mountFloatingOrb } from './ui.js';
 import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
-import { runJudgePipeline, selectTrackingTargets } from './judge-api.js';
+import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
 import { makePregnancyEntry } from './entry-ui.js';
 
@@ -20,7 +20,7 @@ function setOrbVisible(value) { orbVisible=!!value; try{localStorage.setItem('pr
 function refreshPanel(){panelDirty=true;if(!entry?.isOpen())return;const top=entry.scroll.scrollTop;if(!pluginEnabled){entry.panel.textContent='插件已停用，原有档案保留。开启后继续使用。';panelDirty=false;return}if(!current){entry.panel.textContent='请先打开或创建一个聊天，再建立孕期档案。';panelDirty=false;return}if(!panelRender){const s=current;panelRender=mount(entry.panel,s,()=>save(s));}else panelRender();entry.scroll.scrollTop=top;panelDirty=false;}
 function openPanel(){entry?.open();}
 const clone = value => JSON.parse(JSON.stringify(value));
-const actions = { advanceDays: advance, applyConception: applyConceptionResult, advanceLabor: nextLabor };
+const actions = { startPregnancy:start, advanceDays: advance, applyConception: applyConceptionResult, advanceLabor: nextLabor };
 function sameHost(h, s = current) { return !!(h.available && s && s === current && h.chatMetadata?.[KEY] === s); }
 function reportError(e) { console.warn('[Pregnancy]', e); }
 function safeCall(fn) { try { Promise.resolve(fn()).catch(reportError); } catch (e) { reportError(e); } }
@@ -114,10 +114,30 @@ function enqueueReceived(id) {
     } finally { if (pending === controller) pending = null; }
   });
 }
+function syncRecentConfirmation(){
+ const h=getHostContext(),s=current;
+ if(!pluginEnabled||!sameHost(h)||!Array.isArray(h.chat)||pending)return;
+ const p=s.profiles.find(x=>x.id===s.active);
+ if(!p||p.stage!=='cycle'){h.notify('请选择尚未建立妊娠的角色','info');return;}
+ const index=h.chat.findLastIndex(m=>!m.is_user&&!m.is_system);
+ if(index<0)return;
+ const m=h.chat[index], targets=selectTrackingTargets(s.profiles,m);
+ const target=targets.find(t=>t.id===p.id);
+ const direct=target&&detectConfirmedPregnancy(target.text);
+ if(!direct?.confirmed||direct.age==null){h.notify('最近一条AI正文未明确确认该人物妊娠及孕龄，请手动补录','warning');return;}
+ const fid=floorId(m,true);
+ if(isFloorExcluded(s,fid)){h.notify('此楼已排除追踪','warning');return;}
+ invalidate();
+ if(!s.floorFrames.some(f=>f.id===fid))captureFloor(s,h.chat,index,'手动同步确诊');
+ start(p,direct.age,1);p.known=true;
+ s.judge.lastStatus='已同步正文确诊';s.judge.lastSummary=p.name+'：孕'+Math.floor(direct.age/7)+'周，胎数暂按单胎';
+ const frame=s.floorFrames.find(f=>f.id===fid);if(frame)frame.note=s.judge.lastSummary;
+ safeCall(h.saveChat);save(s);render?.();
+}
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.4.0',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition});
+  entry = makePregnancyEntry(target,{version:'3.4.1',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };

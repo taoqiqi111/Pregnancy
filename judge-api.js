@@ -104,6 +104,16 @@ function parseExplicitStatus(messageText){
   return {daysPassed,observedGestationDays,observedCycleDay,addSymptoms:addSymptoms.filter(x=>!removeSymptoms.includes(x)),removeSymptoms};
 }
 
+export function detectConfirmedPregnancy(text){
+ const clauses=String(text||'').split(/[。！？!?；;\n]+/);
+ const safe=clauses.filter(t=>!/(?:如果|假如|可能|也许|猜测|计划|假设|梦见|曾经|回忆|没有怀|没怀|未怀|尚未怀|并未怀|不确定|是否怀|会不会|怀不上|阴性)/.test(t)).join('。');
+ const confirmed=/(?:已经怀上了|已经怀孕|确诊怀孕|确认怀孕|确定怀孕|妊娠已确认|早孕试纸阳性|验孕棒.{0,12}两条杠|你怀孕了|他怀孕了|她怀孕了|超声.{0,15}宫内孕)/.test(safe);
+ const n={'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+ const m=safe.match(/(?:刚好|刚刚|已|已经|恰好|正好)?满\s*([0-9]+|[一二两三四五六七八九十])\s*周/);
+ const age=m?(Number(m[1])||n[m[1]])*7:null;
+ return {confirmed,age:confirmed&&age>=14&&age<=315?age:null};
+}
+
 export function createJudgeConfig() {
   return {
     autoRun: true,
@@ -158,6 +168,7 @@ function buildJudgeSystemPrompt(useTools = true) {
     'JSON Schema:',
     '{',
     '  "daysPassed": 0,',
+    '  "confirmedPregnancy": false,',
     '  "observedGestationDays": null,',
     '  "observedCycleDay": null,',
     '  "removeSymptoms": [],',
@@ -169,6 +180,7 @@ function buildJudgeSystemPrompt(useTools = true) {
     '  "eventNote": "",',
     '  "sexRevealed": false',
     '}',
+    '确诊妊娠是剧情既定事实，confirmedPregnancy=true，不得重新掷骰；仅在明确检查或肯定陈述时填写。未说明孕龄则填 null。',
     '规则：仅更新指定人物，只把本轮实际发生的事记入状态；历史回顾、否定、猜测、计划、旁人状态以及上一轮已经发生的事件均不算。上一条用户消息只用于人物及语境辨认。明确孕龄或周期日才填写 observedGestationDays/observedCycleDay（整数天数），未知填 null，不得将孕龄当成经过时间；绝对孕龄和相对时间不可重复计入。明确症状消失才填写 removeSymptoms。无变化返回空变更。不要篡改已锁定的胎数、性别或着床天数。'
   ].join('\n');
 }
@@ -192,16 +204,19 @@ function extractJson(text) {
 export function runLocalHeuristicJudge(messageText) {
   const txt = String(messageText || '');
   const explicit=parseExplicitStatus(txt);
+  const confirmed=detectConfirmedPregnancy(txt);
   const conceptionEvent = /(?:受孕测试触发|发生了?无防护同房|完成了?无防护同房)/.test(txt) && !/(?:没有|未曾|并未|不会|计划|假设)/.test(txt);
   const revealedKnown = /(?:两条杠|早孕试纸阳性|B超确认怀孕|确诊怀孕|你怀孕了)/.test(txt) && !/(?:没有|未曾|并未|阴性|假设)/.test(txt);
   const advanceLabor = /(?:进入第一产程|进入第二产程|进入第三产程|胎盘已娩出)/.test(txt) && !/(?:没有|未曾|并未|假设)/.test(txt);
   const sexRevealed = /(?:男孩|女孩|性别是|小王子|小公主)/.test(txt);
   return {
     ...explicit,
+    confirmedPregnancy:confirmed.confirmed,
+    observedGestationDays:explicit.observedGestationDays??confirmed.age,
     daysPassed:explicit.daysPassed,
     conceptionEvent,
     protectionFactor: /避孕|安全套/.test(txt) ? 0.05 : 1.0,
-    revealedKnown,
+    revealedKnown:revealedKnown||confirmed.confirmed,
     advanceLabor,
     addSymptoms:explicit.addSymptoms,
     eventNote: '',
@@ -222,11 +237,12 @@ export async function runJudgePipeline({
   const selected=getActiveChannel(cfg);
   const effectiveMode=cfg.mode==='auto'?(selected?.endpoint&&getJudgeKey(selected)?'api':'local'):cfg.mode;
   const packet = rollPool(state.dice, false);
+  const direct=detectConfirmedPregnancy(messageText);
   let verdict = null;
   let toolResults = [];
   let source = 'local';
 
-  if (effectiveMode === 'api') {
+  if (effectiveMode === 'api' && !(direct.confirmed && profile.stage==='cycle' && direct.age!==null)) {
     const ch = getActiveChannel(cfg);
     if (ch && ch.endpoint && getJudgeKey(ch)) {
       try {
@@ -296,7 +312,7 @@ export async function runJudgePipeline({
   }
 
   if (!verdict && !toolResults.length) {
-    if (effectiveMode === 'api') throw new Error('API 未返回有效推演结果');
+    if (effectiveMode === 'api' && !(direct.confirmed && profile.stage==='cycle' && direct.age!==null)) throw new Error('API 未返回有效推演结果');
     verdict = runLocalHeuristicJudge(messageText);
     if (source === 'local' && effectiveMode === 'local') {
       cfg.lastStatus = '本地规则推演完成';
@@ -312,7 +328,11 @@ export async function runJudgePipeline({
     for (const k of ['conceptionEvent','revealedKnown','advanceLabor','sexRevealed']) verdict[k] = verdict[k] === true;
     verdict.addSymptoms = Array.isArray(verdict.addSymptoms) ? verdict.addSymptoms.filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(0,20) : [];
     verdict.eventNote = typeof verdict.eventNote==='string' ? verdict.eventNote.slice(0,500) : '';
-    const explicitGest=verdict.observedGestationDays;
+    const explicitGest=verdict.observedGestationDays??direct.age;
+    if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)&&Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&typeof applyActions.startPregnancy==='function'){
+      applyActions.startPregnancy(profile,explicitGest,1);profile.known=verdict.revealedKnown===true||direct.confirmed;logs.push('正文确认妊娠，建立孕龄 '+Math.floor(explicitGest/7)+'周+'+explicitGest%7+'天档案（胎数暂按单胎）');
+    }else if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)){logs.push('正文确认妊娠，但孕龄未明确，请补录孕龄');}
+
     const explicitCycle=verdict.observedCycleDay;
     const validGest=Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&(profile.stage==='pregnancy'||profile.stage==='labor');
     const validCycle=Number.isInteger(explicitCycle)&&explicitCycle>=1&&explicitCycle<=profile.cycleLength&&profile.stage==='cycle';
