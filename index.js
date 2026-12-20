@@ -63,9 +63,9 @@ function reconcile() {
   invalidate(); save(); render?.();
   if (result.restored) h.notify('Pregnancy：已回档至楼层 ' + result.index + ' 之前', 'info');
 }
-function enqueueReceived(id) {
+function enqueueReceived(id, manual = false) {
   const h = getHostContext();
-  if (!pluginEnabled || !sameHost(h) || !Array.isArray(h.chat) || !current.judge?.autoRun) return;
+  if (!pluginEnabled || !sameHost(h) || !Array.isArray(h.chat) || (!manual && !current.judge?.autoRun)) return;
   reconcile();
   const s = current, epoch = generation, index = Number(id), m = h.chat[index];
   if (!m || m.is_user || m.is_system) return;
@@ -73,7 +73,7 @@ function enqueueReceived(id) {
   safeCall(h.saveChat);
   const live = () => {
     const hh = getHostContext();
-    if (!pluginEnabled || generation !== epoch || !sameHost(hh, s) || !s.judge?.autoRun) return null;
+    if (!pluginEnabled || generation !== epoch || !sameHost(hh, s) || (!manual && !s.judge?.autoRun)) return null;
     const i = hh.chat?.findIndex(x => floorId(x) === fid) ?? -1;
     const mm = hh.chat?.[i];
     return i >= 0 && String(mm?.mes || '') === text && (mm?.swipe_id ?? 0) === swipe ? {h:hh,i} : null;
@@ -81,9 +81,15 @@ function enqueueReceived(id) {
   queue = queue.catch(reportError).then(async () => {
     const match = live();
     if (!match || isFloorExcluded(s, fid)) return;
-    if (!captureFloor(s, match.h.chat, match.i)) return;
-    save(s, false);
-    const frame = s.floorFrames.find(f => f.id === fid);
+    let frame = s.floorFrames.find(f => f.id === fid);
+    if(frame && !manual) return;
+    if(frame && manual && (frame.applied===true || frame.applied===undefined && !frame.retryable)){
+      match.h.notify('此楼已有历史快照，无法安全重复推演；请在时光机恢复该楼前状态后再试','info');return;
+    }
+    if(!frame){if(!captureFloor(s,match.h.chat,match.i))return;frame=s.floorFrames.find(f=>f.id===fid);}
+    if(!frame)return;
+    frame.applied=false;frame.retryable=true;
+    save(s,false);
     const previous=match.h.chat.slice(0,match.i).reverse().find(x=>x.is_user&&!x.is_system);
     const targets=selectTrackingTargets(s.profiles,match.h.chat[match.i],previous?.mes||'');
     if(!targets.length){frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
@@ -108,7 +114,7 @@ function enqueueReceived(id) {
       s.judge.lastRunAt=work.judge.lastRunAt;
       s.judge.lastSummary=summaries.join('；');
       s.judge.lastStatus='正文追踪完成 · '+targets.length+' 位角色';
-      frame.note=s.judge.lastSummary;save(s);render?.();
+      frame.applied=true;frame.retryable=false;frame.note=s.judge.lastSummary;save(s);render?.();
     }catch(e){
       if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();}
     } finally { if (pending === controller) pending = null; }
@@ -116,28 +122,20 @@ function enqueueReceived(id) {
 }
 function syncRecentConfirmation(){
  const h=getHostContext(),s=current;
- if(!pluginEnabled||!sameHost(h)||!Array.isArray(h.chat)||pending)return;
- const p=s.profiles.find(x=>x.id===s.active);
- if(!p||p.stage!=='cycle'){h.notify('请选择尚未建立妊娠的角色','info');return;}
- const index=h.chat.findLastIndex(m=>!m.is_user&&!m.is_system);
- if(index<0)return;
- const m=h.chat[index], targets=selectTrackingTargets(s.profiles,m);
- const target=targets.find(t=>t.id===p.id);
- const direct=target&&detectConfirmedPregnancy(target.text);
- if(!direct?.confirmed||direct.age==null){h.notify('最近一条AI正文未明确确认该人物妊娠及孕龄，请手动补录','warning');return;}
- const fid=floorId(m,true);
- if(isFloorExcluded(s,fid)){h.notify('此楼已排除追踪','warning');return;}
- invalidate();
- if(!s.floorFrames.some(f=>f.id===fid))captureFloor(s,h.chat,index,'手动同步确诊');
- start(p,direct.age,1);p.known=true;
- s.judge.lastStatus='已同步正文确诊';s.judge.lastSummary=p.name+'：孕'+Math.floor(direct.age/7)+'周，胎数暂按单胎';
- const frame=s.floorFrames.find(f=>f.id===fid);if(frame)frame.note=s.judge.lastSummary;
- safeCall(h.saveChat);save(s);render?.();
+ if(!pluginEnabled||!sameHost(h)||!Array.isArray(h.chat))return;
+ if(pending){h.notify('正在推演，请勿重复点击','info');return;}
+ if(!s.profiles.length){h.notify('请先建立人物档案','warning');return;}
+ let index=h.chat.length-1;
+ while(index>=0&&(h.chat[index].is_user||h.chat[index].is_system||!String(h.chat[index].mes||'').trim()))index--;
+ if(index<0){h.notify('没有可推演的AI正文','warning');return;}
+ if(isFloorExcluded(s,floorId(h.chat[index]))){h.notify('此楼已排除追踪','warning');return;}
+ h.notify('开始读取最近一条AI正文','info');
+ enqueueReceived(index,true);
 }
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.5.0',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.5.1',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
