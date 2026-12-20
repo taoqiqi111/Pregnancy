@@ -45,7 +45,7 @@ import {
   FETAL_POSITIONS,
   assessDystocia,
   VITALITY_LEVEL_MAX,
-  ensureHumanBio,
+  ensureHumanBio, maternalFetalImpact, applyMaternalContext,
   recalcHumanPhysiology,
   advanceHumanBioTime,
   applyHumanIntervention,
@@ -623,6 +623,14 @@ export function mount(root, s, save) {
 
     // TAB 3: Fetus Biometry, Maternal Physiology & Antenatal Visits
     if (activeTab === 'fetus') {
+      const impactCard=section('母体状态与胎儿影响');
+      const impact=maternalFetalImpact(p);
+      const names={mood:'心情',rest:'休息',nutrition:'营养',health:'健康',support:'照顾与支持'};
+      const opts={mood:['平静','愉悦','焦虑','悲伤','愤怒','恐惧'],rest:['充足','不足'],nutrition:['充足','不足'],health:['稳定','不适','明确疾病或损伤'],support:['有支持','缺少支持']};
+      for(const [key,label] of Object.entries(names)){const line=row(el('span',label),el('strong',impact.maternal[key]));impactCard.append(line);}
+      impactCard.append(el('h4',impact.level));for(const note of impact.notes)impactCard.append(el('small',note));
+      impactCard.append(el('small','剧情参考：不自动修改胎心、胎重、羊水实测记录，不预测真实胎儿损伤。'));
+
       const bioCard = section('胎儿生长生物测量与超声计算器');
       const bioGrid = el('div', null, 'pg-grid');
       bioGrid.append(
@@ -1241,6 +1249,14 @@ export function mount(root, s, save) {
 
     // TAB: Human Physiology, Multi-Unit Time, Interventions, Wardrobe, Diary & Cognition
     if (activeTab === 'humanbio') {
+      const impactCard=section('母体状态与胎儿影响');
+      const impact=maternalFetalImpact(p);
+      const names={mood:'心情',rest:'休息',nutrition:'营养',health:'健康',support:'照顾与支持'};
+      const opts={mood:['平静','愉悦','焦虑','悲伤','愤怒','恐惧'],rest:['充足','不足'],nutrition:['充足','不足'],health:['稳定','不适','明确疾病或损伤'],support:['有支持','缺少支持']};
+      for(const [key,label] of Object.entries(names)){const line=row(el('span',label),el('strong',impact.maternal[key]));impactCard.append(line);}
+      impactCard.append(el('h4',impact.level));for(const note of impact.notes)impactCard.append(el('small',note));
+      impactCard.append(el('small','剧情参考：不自动修改胎心、胎重、羊水实测记录，不预测真实胎儿损伤。'));
+
       const hb = ensureHumanBio(p.bio);
       recalcHumanPhysiology(p);
       const maxVit = VITALITY_LEVEL_MAX[hb.vitalityLevel] || 130;

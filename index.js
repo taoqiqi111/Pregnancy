@@ -4,6 +4,7 @@ import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollb
 import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy, appendJudgeLog, syncAbsoluteStory } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
 import { loadBoundStoryContext } from './features.js';
+import { parseMaternalContext, applyMaternalContext } from './human-bio.js';
 import { makePregnancyEntry } from './entry-ui.js';
 
 const KEY = 'pregnancy_v2';
@@ -111,7 +112,7 @@ function enqueueReceived(id, manual = false) {
     if(!targets.length){log('warn','人物识别','无法唯一归属人物，请检查姓名或角色绑定');frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
     log('info','人物识别',targets.map(t=>s.profiles.find(p=>p.id===t.id)?.name||'未知').join('、'));
     let localChanged=false;
-    for(const item of targets){const p=s.profiles.find(x=>x.id===item.id);if(!p)continue;const result=syncAbsoluteStory(p,item.text,text,advance);if(result.changed){localChanged=true;log('success','本地日期与孕龄同步',p.name+'：'+result.summary);}}
+    for(const item of targets){const p=s.profiles.find(x=>x.id===item.id);if(!p)continue;const result=syncAbsoluteStory(p,item.text,text,advance);if(applyMaternalContext(p,parseMaternalContext(item.text))){localChanged=true;log('success','母体正文状态',p.name+'：心情与健康记录已更新');}if(result.changed){localChanged=true;log('success','本地日期与孕龄同步',p.name+'：'+result.summary);}}
     if(localChanged){frame.applied=true;frame.retryable=false;frame.note='已本地同步绝对日期及孕龄';save(s);render?.();}
     const baseline=JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel]);
     const work={profiles:clone(s.profiles),active:s.active,dice:clone(s.dice),judge:clone(s.judge)};
@@ -161,7 +162,7 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.6.4',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.6.5',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn, fallback) => { const event=h.eventTypes?.[name]||fallback;if(event)h.eventSource?.on(event,fn); };

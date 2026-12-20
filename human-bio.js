@@ -119,6 +119,7 @@ export function ensureHumanBio(bio) {
   out.diaries = Array.isArray(out.diaries) ? out.diaries : [];
   out.cognition = Array.isArray(out.cognition) ? out.cognition : [];
   out.toolLog = Array.isArray(out.toolLog) ? out.toolLog : [];
+  out.storyMaternal = normalizeMaternalContext(out.storyMaternal);
   return out;
 }
 
@@ -665,4 +666,49 @@ export function assessDystocia(profile) {
     sizeRatioPct,
     factors
   };
+}
+
+export function normalizeMaternalContext(value){
+ const v=value&&typeof value==='object'?value:{};
+ const allowed={mood:['平静','愉悦','焦虑','悲伤','愤怒','恐惧'],rest:['充足','不足'],nutrition:['充足','不足'],health:['稳定','不适','明确疾病或损伤'],support:['有支持','缺少支持']};
+ const result={};for(const [k,opts] of Object.entries(allowed))result[k]=opts.includes(v[k])?v[k]:'未记录';
+ result.sustained=Array.isArray(v.sustained)?[...new Set(v.sustained.filter(k=>['stress','rest','nutrition','health'].includes(k)))]:[];
+ return result;
+}
+export function parseMaternalContext(text){
+ const result={};
+ for(const c of String(text||'').split(/[。！？；\n，,]/)){
+ if(/如果|假如|可能|预计|曾经|回忆|担心会|没有|并未|不再|尚未|计划|假设/.test(c))continue;
+ const rules={mood:[['平静',/心情平静|情绪稳定|心情放松|安心下来/],['愉悦',/心情愉快|心情很好|感到开心|十分高兴/],['焦虑',/心情焦虑|感到焦虑|十分焦虑|持续焦虑/],['悲伤',/心情低落|感到悲伤|持续悲伤/],['愤怒',/心情愤怒|感到愤怒/],['恐惧',/感到恐惧|十分害怕/]],rest:[['充足',/睡眠充足|休息充分|睡得很好/],['不足',/睡眠不足|持续失眠|严重缺觉|连续失眠/]],nutrition:[['充足',/营养充足|饮食均衡|恢复正常饮食/],['不足',/营养不足|进食不足|长期食欲不振/]],health:[['稳定',/身体状况稳定|健康状况良好|身体已经恢复/],['不适',/身体不适|感到疲惫|身体虚弱/],['明确疾病或损伤',/确诊贫血|确诊高血压|确诊感染|明确受伤/]],support:[['有支持',/得到照顾|得到陪伴|得到支持/],['缺少支持',/缺乏照顾|缺乏支持/]]};
+ for(const [k,choices] of Object.entries(rules))for(const [val,re] of choices)if(re.test(c)){result[k]=val;const sustained=/长期|持续|连续|多日|数日|数周/.test(c);const factor=k==='mood'?'stress':k;if(['stress','rest','nutrition','health'].includes(factor)){result.duration??={};result.duration[factor]=sustained;}}
+ }
+ return result;
+}
+export function applyMaternalContext(profile,patch){
+ const previous=normalizeMaternalContext(profile.bio?.storyMaternal),next=normalizeMaternalContext(previous);
+ if(!patch||typeof patch!=='object')return false;
+ for(const k of ['mood','rest','nutrition','health','support']){
+ const candidate=normalizeMaternalContext({[k]:patch[k]})[k];
+ if(candidate==='未记录')continue;
+ next[k]=candidate;
+ const factor=k==='mood'?'stress':k;
+ if(!['stress','rest','nutrition','health'].includes(factor))continue;
+ const adverse=k==='mood'?['焦虑','悲伤','愤怒','恐惧'].includes(candidate):k==='health'?candidate!=='稳定':candidate==='不足';
+ if(!adverse)next.sustained=next.sustained.filter(x=>x!==factor);
+ else if(patch.duration?.[factor]===true&&!next.sustained.includes(factor))next.sustained.push(factor);
+ }
+ if(JSON.stringify(previous)===JSON.stringify(next))return false;
+ profile.bio??={};profile.bio.storyMaternal=next;return true;
+}
+export function maternalFetalImpact(profile){
+ const m=normalizeMaternalContext(profile.bio?.storyMaternal),notes=[];
+ if(!['pregnancy','labor'].includes(profile.stage))return {level:'不适用',notes:[],maternal:m};
+ if(['焦虑','悲伤','愤怒','恐惧'].includes(m.mood))notes.push(m.sustained.includes('stress')?'持续情绪压力：剧情中可关注睡眠、食欲及产检情况；不能据此判定胎儿异常。':'短期情绪波动：记录母体体验，不直接改变胎儿健康。');
+ if(m.rest==='不足')notes.push(m.sustained.includes('rest')?'持续休息不足：关注母体恢复与整体健康。':'休息不足：关注母体疲劳。');
+ if(m.nutrition==='不足')notes.push(m.sustained.includes('nutrition')?'持续营养不足：剧情中可关注胎儿生长及营养评估。':'短期进食不足：不直接推断胎儿发育异常。');
+ if(m.health==='明确疾病或损伤')notes.push('正文明确疾病或损伤：影响取决于具体情况及检查结果，不自动生成胎儿损伤。');
+ else if(m.health==='不适')notes.push('母体不适：结合后续剧情及检查记录观察。');
+ if(m.support==='有支持')notes.push('陪伴与照顾：有利于母体应对压力，不作为胎儿检查结果。');
+ const adverse=m.sustained.some(k=>['stress','rest','nutrition','health'].includes(k))||m.health==='明确疾病或损伤';
+ return {level:adverse?'持续因素需关注':notes.length?'已记录当前影响':'暂无明确影响记录',notes,maternal:m};
 }
