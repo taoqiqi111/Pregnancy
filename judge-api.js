@@ -152,6 +152,26 @@ export function applyExam(p,exam,logs){
  }
 }
 
+export function diagnosticText(value){
+  return String(value??'').replace(/https?:\/\/[^\s"'<>]+/gi,'[URL已隐藏]').replace(/Bearer\s+[^\s"',]+/gi,'Bearer [已隐藏]').replace(/\bsk-[\w-]+/g,'[密钥已隐藏]').replace(/[\r\n]+/g,' ').slice(0,500);
+}
+export function appendJudgeLog(state,item){
+  const cfg=state.judge??={};const list=Array.isArray(cfg.logs)?cfg.logs:[];
+  const row={at:new Date().toISOString(),level:['error','warn','info','success'].includes(item.level)?item.level:'info',stage:diagnosticText(item.stage),detail:diagnosticText(item.detail),floor:Number.isInteger(item.floor)?item.floor:null};
+  cfg.logs=[...list.slice(-99),row];
+}
+function judgeFailure(code,detail){const e=new Error(detail);e.code=code;return e;}
+async function readJudgeResponse(res){
+  const raw=await res.text();
+  if(!res.ok){
+    const hints={400:'请求参数或模型不兼容',401:'API Key 无效或未授权',403:'接口权限不足',404:'接口路径或模型不存在',408:'服务端请求超时',429:'频率或额度限制',500:'服务端内部错误',502:'上游网关错误',503:'服务暂不可用',504:'上游响应超时'};
+    let type='';try{const v=JSON.parse(raw);const t=v?.error?.code||v?.error?.type;if(typeof t==='string'&&/^[\w.-]{1,80}$/.test(t))type=' · '+t}catch{}
+    throw judgeFailure('HTTP_'+res.status,'HTTP '+res.status+'：'+(hints[res.status]||'请求失败')+type);
+  }
+  if(/^\s*(?:data:|event:)/.test(raw))throw judgeFailure('SSE_RESPONSE','接口返回 SSE 流式数据，但本次请求要求 stream=false；请检查代理或渠道的强制流式设置');
+  try{return JSON.parse(raw)}catch{throw judgeFailure('INVALID_JSON','响应不是合法 JSON；可能是网关 HTML 页面或接口地址错误（Content-Type: '+diagnosticText(res.headers.get('content-type')||'未知')+'）')}
+}
+
 export function createJudgeConfig() {
   return {
     autoRun: true,
@@ -272,12 +292,14 @@ export async function runJudgePipeline({
   applyActions,
   signal,
   correctionOnly = false,
-  storyContext = null
+  storyContext = null,
+  onDiagnostic = () => {}
 }) {
   if(signal?.aborted) throw new Error("推演已取消");
   const cfg = ensureJudgeConfig(state.judge);
   const selected=getActiveChannel(cfg);
   const effectiveMode=cfg.mode==='auto'?(selected?.endpoint&&getJudgeKey(selected)?'api':'local'):cfg.mode;
+  onDiagnostic('info','模式选择',effectiveMode==='api'?'独立 API · '+diagnosticText(selected?.model):'本地规则');
   const packet = rollPool(correctionOnly?JSON.parse(JSON.stringify(state.dice)):state.dice, false);
   const direct=detectConfirmedPregnancy(messageText);
   let verdict = null;
@@ -326,6 +348,7 @@ export async function runJudgePipeline({
         }
         const timeout = AbortSignal.timeout(60000);
         const requestSignal = signal ? AbortSignal.any([signal,timeout]) : timeout;
+        onDiagnostic('info','请求发送','POST chat/completions · 60秒超时');
         const res = await fetch(judgeEndpoint(ch.endpoint), {
           signal:requestSignal,
           method: 'POST',
@@ -335,8 +358,9 @@ export async function runJudgePipeline({
           },
           body: JSON.stringify(body)
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        onDiagnostic('info','响应接收','HTTP '+res.status);
+        const data = await readJudgeResponse(res);
+        if(!Array.isArray(data?.choices)||!data.choices.length)throw judgeFailure('EMPTY_CHOICES','接口返回 JSON，但缺少 choices；请检查 OpenAI 兼容性');
         if(signal?.aborted) throw new Error("推演已取消");
         const msgObj = data?.choices?.[0]?.message || {};
         if (!correctionOnly && Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
@@ -344,10 +368,12 @@ export async function runJudgePipeline({
           source = `API ToolCall (${ch.name})`;
         }
         verdict = extractJson(msgObj.content || '');
+        if(!verdict&&!toolResults.length)throw judgeFailure('NO_VERDICT','模型没有返回有效的状态 JSON 或工具调用'+(data.choices[0]?.finish_reason==='length'?'；输出被截断，请提高 Max Tokens':''));
         if (verdict && source === 'local') source = `API (${ch.name})`;
       } catch (err) {
-        cfg.lastStatus = `API 调用失败（${err.message}）`;
-        throw err;
+        const detail=signal?.aborted?'推演已取消':err.name==='TimeoutError'||err.name==='AbortError'?'请求超时（60秒）或连接中断':err instanceof TypeError?'网络请求失败：检查 CORS、HTTPS 混合内容、代理及网络连通性':diagnosticText(err.message);
+        cfg.lastStatus=detail;
+        throw judgeFailure(err.code||err.name||'API_ERROR',detail);
       }
     } else {
       cfg.lastStatus = '未配置 API Key';

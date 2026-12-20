@@ -35,7 +35,7 @@ import {
 import {
   ensureJudgeConfig,
   getActiveChannel,
-  getJudgeKey, setJudgeKey, fetchJudgeModels,
+  getJudgeKey, setJudgeKey, fetchJudgeModels, appendJudgeLog, diagnosticText,
   runJudgePipeline
 } from './judge-api.js';
 import {
@@ -282,7 +282,7 @@ export function mount(root, s, save) {
   let activeTab = 'overview';
   let phoneHome = true;
   let toastText = '';
-  let customDays = 14;
+  let logFilter = 'all';
   let calMonthOffset = 0;
   let simReplyText = '次日清晨，她用早孕试纸测出清晰两条杠，去医院做B超确认怀孕。';
   let loadedSources = null;
@@ -366,6 +366,17 @@ export function mount(root, s, save) {
       return t;
     };
 
+    function renderLogs(){
+      const card=section('推演日志');
+      card.append(el('small','当前聊天最近100条诊断记录。不保存 API Key、完整请求地址或原始响应正文。'));
+      card.append(row(select([['all','全部日志'],['error','仅错误'],['warn','仅警告'],['success','仅成功'],['info','仅过程']],logFilter,v=>{logFilter=v}),button('清空日志',()=>{s.judge.logs=[]})));
+      const list=(s.judge.logs||[]).filter(x=>logFilter==='all'||x.level===logFilter).slice().reverse();
+      if(!list.length)card.append(el('small','暂无符合条件的日志。'));
+      for(const item of list){
+        const d=el('details',null,'pg-diagnostic');const title=el('summary',null,'pg-diagnostic-title');
+        title.append(el('strong',({error:'失败',warn:'警告',success:'成功',info:'过程'}[item.level]||'记录')+' · '+item.stage),el('small',(item.floor==null?'':'#'+item.floor+' · ')+new Date(item.at).toLocaleTimeString()));d.append(title,el('div',item.detail,'pg-diagnostic-detail'));d.open=item.level==='error';card.append(d);
+      }
+    }
     // Compact role toolbar
     const toolbar = el('div', null, 'pg-role-toolbar');
     const roleSelect = s.profiles.length ? select(s.profiles.map(x => [x.id, x.name]), s.active, v => (s.active = v)) : el('small', '尚未建立角色');
@@ -378,7 +389,7 @@ export function mount(root, s, save) {
       root.append(el('div', toastText, 'pg-toast'));
       toastText = '';
     }
-    if (!p) return;
+    if (!p) {renderLogs();return;}
     ensureProfile(p);
     const mutate = fn => () => {
       checkpoint(s, '手动操作');
@@ -410,22 +421,9 @@ export function mount(root, s, save) {
       heroMain.append(bar, el('small', development(p)));
     }
 
-    const customInput = el('input');
-    customInput.type = 'number';
-    customInput.min = '1';
-    customInput.max = '300';
-    customInput.value = String(customDays);
-    customInput.style.width = '64px';
-    customInput.setAttribute('aria-label', '自定义推进天数');
-    customInput.onchange = () => {
-      customDays = Math.max(1, Math.min(300, Math.trunc(Number(customInput.value) || 14)));
-    };
-
     const timeRow = row(
         button('+1天', mutate(() => advance(p, 1))),
         button('+7天', mutate(() => advance(p, 7))),
-        customInput,
-        button('推进', mutate(() => advance(p, customDays))),
         ...((p.stage === 'pregnancy' || p.stage === 'labor') ? [button(p.stage === 'pregnancy' ? '进入待产' : '推进产程', mutate(() => nextLabor(p)))] : [])
     );
     timeRow.classList.add('pg-time-row'); heroMain.append(timeRow);
@@ -434,7 +432,7 @@ export function mount(root, s, save) {
     root.append(hero);
 
     // Original phone-style launcher, preserving all existing feature panels.
-    const apps=[['overview','状态','fa-heart-pulse'],['humanbio','母体','fa-person'],['fetus','胎儿','fa-baby'],['placenta','监测','fa-chart-line'],['uterus3d','宫腔','fa-cube'],['calendar','日历','fa-calendar-days'],['floors','时光机','fa-clock-rotate-left'],['judge','推演','fa-brain'],['bindings','人物','fa-address-book']];
+    const apps=[['overview','状态','fa-heart-pulse'],['humanbio','母体','fa-person'],['fetus','胎儿','fa-baby'],['placenta','监测','fa-chart-line'],['uterus3d','宫腔','fa-cube'],['calendar','日历','fa-calendar-days'],['floors','时光机','fa-clock-rotate-left'],['judge','推演','fa-brain'],['bindings','人物','fa-address-book'],['logs','日志','fa-list-check']];
     const layout=el('div',null,'pg-phone-workspace');root.append(layout);
     const openApp=id=>{activeTab=id;phoneHome=false;render();root.closest('.pg-shell-scroll')?.scrollTo(0,0)};
     if(phoneHome){
@@ -451,6 +449,8 @@ export function mount(root, s, save) {
     const af = calcAmnioticFluid(p.day, p.fluidModel, fetusCount, p.chorionicity);
     const pl = calcPlacenta(p.day, fetusCount, p.chorionicity, firstFetusW);
     const bio = calcFetalBiometry(p.day);
+
+    if(activeTab==='logs')renderLogs();
 
     // TAB 1: Overview & 22 Stage Illustrations
     if (activeTab === 'overview') {
@@ -835,15 +835,15 @@ export function mount(root, s, save) {
         const workingProfile = JSON.parse(JSON.stringify(p));
         const work = {profile:workingProfile,dice:JSON.parse(JSON.stringify(s.dice)),judge:JSON.parse(JSON.stringify(s.judge))};
         try {
-          const res = await runJudgePipeline({state:work,profile:workingProfile,messageText:simReplyText,applyActions:{advanceDays:advance,applyConception:applyConceptionResult,advanceLabor:nextLabor}});
+          const res = await runJudgePipeline({state:work,profile:workingProfile,messageText:simReplyText,onDiagnostic:(level,stage,detail)=>appendJudgeLog(s,{level,stage:'模拟 · '+stage,detail}),applyActions:{startPregnancy:start,advanceDays:advance,applyConception:applyConceptionResult,advanceLabor:nextLabor}});
           if (!root.contains(runBtn) || !s.profiles.includes(p) || JSON.stringify([p,s.dice]) !== base) return;
           captureFloor(s,frameChat,0,'模拟AI楼层',true);
           Object.assign(p,workingProfile); s.dice=work.dice;
           for(const k of ['lastStatus','lastRunAt','lastSummary']) s.judge[k]=work.judge[k];
           if(s.floorFrames.length) s.floorFrames.at(-1).note=res.summary;
-          syncAchievements(s); showToast(`推演完成（${res.source}）：${res.summary}`); save();
+          appendJudgeLog(s,{level:'success',stage:'模拟推演',detail:res.summary});syncAchievements(s); showToast(`推演完成（${res.source}）：${res.summary}`); save();
         } catch (e) {
-          if (root.contains(runBtn)) showToast('推演失败，未更新状态：'+String(e?.message||e));
+          if (root.contains(runBtn)){appendJudgeLog(s,{level:'error',stage:'模拟推演',detail:(e?.code?'['+e.code+'] ':'')+String(e?.message||e)});showToast('推演失败，未更新状态：'+diagnosticText(e?.message||e));save();}
         } finally {
           simulationBusy=false;
           if(root.contains(runBtn)) render();

@@ -1,7 +1,7 @@
 import { fresh, ensureState, prompt, advance, start, applyConceptionResult, nextLabor, syncAchievements } from './engine.js';
 import { mount, mountFloatingOrb } from './ui.js';
 import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
-import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy } from './judge-api.js';
+import { runJudgePipeline, selectTrackingTargets, detectConfirmedPregnancy, appendJudgeLog } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
 import { loadBoundStoryContext } from './features.js';
 import { makePregnancyEntry } from './entry-ui.js';
@@ -85,11 +85,14 @@ function enqueueReceived(id, manual = false) {
   };
   queue = queue.catch(reportError).then(async () => {
     const match = live();
-    if (!match || isFloorExcluded(s, fid)) return;
+    if (!match) return;
+    const log=(level,stage,detail)=>{if(sameHost(getHostContext(),s))appendJudgeLog(s,{level,stage,detail,floor:match.i})};
+    if(isFloorExcluded(s,fid)){log('warn','跳过','此楼已排除追踪');save(s,false);render?.();return;}
     let frame = s.floorFrames.find(f => f.id === fid);
     if(frame && !manual) return;
+    log('info','开始', (manual?'立即推演':'自动追踪')+' · 正文 '+text.length+' 字符');
     const correctionOnly=!!(frame && manual && (frame.applied===true || frame.applied===undefined && !frame.retryable));
-    if(manual && frame && s.floorFrames.at(-1)!==frame){match.h.notify('后面已有状态记录，请先在时光机回档再推演该楼','info');return;}
+    if(manual && frame && s.floorFrames.at(-1)!==frame){log('warn','跳过','后面已有状态记录，请先回档');save(s,false);render?.();match.h.notify('后面已有状态记录，请先在时光机回档再推演该楼','info');return;}
     if(!frame){if(!captureFloor(s,match.h.chat,match.i))return;frame=s.floorFrames.find(f=>f.id===fid);}
     if(!frame)return;
     if(!correctionOnly){frame.applied=false;frame.retryable=true;}
@@ -97,7 +100,8 @@ function enqueueReceived(id, manual = false) {
     const previous=match.h.chat.slice(0,match.i).reverse().find(x=>x.is_user&&!x.is_system);
     let targets=selectTrackingTargets(s.profiles,match.h.chat[match.i],previous?.mes||'');
     if(manual && !targets.length){const selected=s.profiles.find(p=>p.id===s.active);if(selected)targets=[{id:selected.id,text,context:previous?.mes||''}];}
-    if(!targets.length){frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
+    if(!targets.length){log('warn','人物识别','无法唯一归属人物，请检查姓名或角色绑定');frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
+    log('info','人物识别',targets.map(t=>s.profiles.find(p=>p.id===t.id)?.name||'未知').join('、'));
     const baseline=JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel]);
     const work={profiles:clone(s.profiles),active:s.active,dice:clone(s.dice),judge:clone(s.judge)};
     const controller=new AbortController();pending=controller;
@@ -108,12 +112,14 @@ function enqueueReceived(id, manual = false) {
         if(!live()||controller.signal.aborted||isFloorExcluded(s,fid))return;
         const p=work.profiles.find(x=>x.id===item.id);if(!p)continue;
         const storyContext=work.judge.readStoryContext===false?null:await loadBoundStoryContext(match.h.raw,p,worldForFloor);
+        log('info','背景读取',storyContext?'角色卡 '+storyContext.character.length+' · 世界书条目 '+storyContext.world.length:'已关闭背景读取');
         if(!live()||controller.signal.aborted)return;
-        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly,storyContext});
+        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly,storyContext,onDiagnostic:log});
         summaries.push(p.name+'：'+res.summary);
       }
       if(!live()||controller.signal.aborted||!s.floorFrames.includes(frame)||isFloorExcluded(s,fid))return;
       if(JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel])!==baseline){
+        log('warn','提交取消','状态或渠道已手动修改，本次结果未应用');
         frame.note='状态或渠道已手动修改，本次结果未应用';s.judge.lastStatus=frame.note;save(s);render?.();return;
       }
       for(const p of work.profiles){const target=s.profiles.find(x=>x.id===p.id);if(target)Object.assign(target,p);}
@@ -121,10 +127,10 @@ function enqueueReceived(id, manual = false) {
       s.judge.lastRunAt=work.judge.lastRunAt;
       s.judge.lastSummary=summaries.join('；');
       s.judge.lastStatus=(correctionOnly?'状态校准完成':'正文追踪完成')+' · '+targets.length+' 位角色';
-      frame.applied=true;frame.retryable=false;frame.note=s.judge.lastSummary;save(s);render?.();if(manual)match.h.notify(s.judge.lastStatus+'：'+s.judge.lastSummary,'info');
+      frame.applied=true;frame.retryable=false;frame.note=s.judge.lastSummary;log('success','状态更新',s.judge.lastSummary);save(s);render?.();if(manual)match.h.notify(s.judge.lastStatus+'：'+s.judge.lastSummary,'info');
     }catch(e){
-      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();if(manual)match.h.notify('推演失败：'+s.judge.lastStatus,'warning');}
-    } finally { if (pending === controller) pending = null; }
+      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){log('error','推演失败',(e?.code?'['+e.code+'] ':'')+String(e?.message||e));frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();if(manual)match.h.notify('推演失败：'+s.judge.lastStatus,'warning');}
+    } finally { if (pending === controller) pending = null; if(sameHost(getHostContext(),s)){if(controller.signal.aborted)log('warn','取消','请求已取消，结果未提交');save(s,false);render?.();} }
   });
   return queue;
 }
@@ -144,7 +150,7 @@ function syncRecentConfirmation(){
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.6.0',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.6.1',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };

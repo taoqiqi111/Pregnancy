@@ -1,5 +1,5 @@
 /* Native magic-wand entry and responsive panel shell. */
-export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.6.0",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
+export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.6.1",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const status=e('small','pg-entry-status','请先进入聊天');
