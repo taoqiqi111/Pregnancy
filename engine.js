@@ -9,7 +9,7 @@ import {
 import { createDiceState, ensureDiceState } from './dice.js';
 import { createJudgeConfig, ensureJudgeConfig } from './judge-api.js';
 import { evaluateAchievements, resolveBoundCardDescription, addDaysIso } from './features.js';
-import { createHumanBio, ensureHumanBio, recalcHumanPhysiology, assessDystocia, maternalFetalImpact } from './human-bio.js';
+import { createHumanBio, ensureHumanBio, recalcHumanPhysiology, assessDystocia, maternalFetalImpact, normalizeFetalAwareness } from './human-bio.js';
 import { computeUterus3D } from './uterus-3d.js';
 import { normalizeFloorFrames } from './rollback.js';
 
@@ -315,6 +315,7 @@ export function prompt(s) {
       return (
         base +
         boundSuffix +
+        (()=>{const a=normalizeFetalAwareness(p.bio?.fetalAwareness);const data=[a.movement!=='未记录'?'胎动感知：'+a.movement:'',a.sensation?'身体感受：'+a.sensation:'',a.attitude!=='未记录'?'对胎儿情感：'+a.attitude:'',a.thought?'已表达的内心想法：'+a.thought:'',a.intention?'意愿：'+a.intention:''].filter(Boolean);return data.length?'\n  ├─ 角色主观感知（非检查事实，不向其他角色自动公开）：'+data.join('；'):''})() +
         (()=>{const a=maternalFetalImpact(p);return a.notes.length?'\n  ├─ 母体剧情状态：'+Object.entries(a.maternal).filter(([k,v])=>k!=='sustained'&&v!=='未记录').map(([k,v])=>({mood:'心情',rest:'休息',nutrition:'营养',health:'健康',support:'支持'}[k]+':'+v)).join('、')+'；'+a.notes.join('；'):''})() +
         `\n  ├─ 产科动态参考（${count > 1 ? count + '胎' : '单胎'}）：羊水约${af.totalMl}mL（日产尿约${af.urineMlDay}mL${afiTxt}）；${plTxt}；胎儿预期重约${bio.efwP50}g、身长约${bio.lengthCm}cm、基线胎心约${bio.fhrMean || '--'}bpm；母体血容量+${mat.bvIncreasePct}%${mat.fundalCn ? '、参考宫高' + mat.fundalCn : ''}。` +
         (() => {

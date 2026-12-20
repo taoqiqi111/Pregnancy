@@ -120,6 +120,7 @@ export function ensureHumanBio(bio) {
   out.cognition = Array.isArray(out.cognition) ? out.cognition : [];
   out.toolLog = Array.isArray(out.toolLog) ? out.toolLog : [];
   out.storyMaternal = normalizeMaternalContext(out.storyMaternal);
+  out.fetalAwareness = normalizeFetalAwareness(out.fetalAwareness);
   return out;
 }
 
@@ -711,4 +712,48 @@ export function maternalFetalImpact(profile){
  if(m.support==='有支持')notes.push('陪伴与照顾：有利于母体应对压力，不作为胎儿检查结果。');
  const adverse=m.sustained.some(k=>['stress','rest','nutrition','health'].includes(k))||m.health==='明确疾病或损伤';
  return {level:adverse?'持续因素需关注':notes.length?'已记录当前影响':'暂无明确影响记录',notes,maternal:m};
+}
+
+export function normalizeFetalAwareness(value){
+ const v=value&&typeof value==='object'?value:{};
+ const clean=(x,n)=>typeof x==='string'?x.trim().slice(0,n):'';
+ const allowed={movement:['未感知','初次感知','已感知','较平时减少','较平时增多','恢复平时感受'],attitude:['期待','喜爱','保护','担忧','矛盾','疏离','抗拒','尚未形成']};
+ const out={movement:allowed.movement.includes(v.movement)?v.movement:'未记录',attitude:allowed.attitude.includes(v.attitude)?v.attitude:'未记录',sensation:clean(v.sensation,240),thought:clean(v.thought,400),intention:clean(v.intention,240),updatedDate:clean(v.updatedDate,20),history:[]};
+ if(Array.isArray(v.history))out.history=v.history.slice(0,30).filter(x=>x&&typeof x==='object').map(x=>({date:clean(x.date,20),day:Number.isInteger(x.day)?x.day:null,summary:clean(x.summary,850)}));
+ return out;
+}
+export function parseFetalAwareness(text){
+ const result={};
+ for(const c of String(text||'').split(/[。！？；\n]/)){
+ if(/如果|假如|曾经|回忆|梦见|预计|听说|假设|担心会/.test(c))continue;
+ if(/(?:第一次|初次)(?:清晰地?|真切地?)?(?:感到|感觉到|察觉到)(?:了)?胎动/.test(c))result.movement='初次感知';
+ else if(/(?:没有|尚未|还未|未曾)(?:感觉到|感到|察觉到)胎动/.test(c))result.movement='未感知';
+ else if(/胎动(?:比平时|较平时)(?:明显)?减少/.test(c))result.movement='较平时减少';
+ else if(/胎动(?:比平时|较平时)(?:明显)?增多/.test(c))result.movement='较平时增多';
+ else if(/胎动恢复(?:了)?(?:平时|往常)/.test(c))result.movement='恢复平时感受';
+ else if(/(?:感觉到|感到|察觉到)(?:了)?(?:腹中|肚子里)?胎动/.test(c)&&!/没有|未曾|尚未|并未/.test(c))result.movement='已感知';
+ if(/(?:胎儿|腹中孩子|腹中的孩子|腹中宝宝|腹中的宝宝|宝宝)/.test(c)&&!/没有|并未|不再|不是/.test(c)){
+ const match=c.match(/(?:内心想法|心里想着|心想|心中想到|暗自想着|内心独白)[：:，,]?\s*(.+)/);
+ if(match)result.thought=match[1].trim().slice(0,400);
+ if(/(?:担心|忧虑|牵挂)(?:腹中|腹中的)?(?:胎儿|孩子|宝宝)/.test(c))result.attitude='担忧';
+ else if(/(?:期待|盼望)(?:腹中|腹中的)?(?:胎儿|孩子|宝宝)/.test(c))result.attitude='期待';
+ else if(/(?:想保护|决心保护|想要保护)(?:腹中|腹中的)?(?:胎儿|孩子|宝宝)/.test(c))result.attitude='保护';
+ }
+ }
+ return result;
+}
+export function applyFetalAwareness(profile,patch){
+ if(!['pregnancy','labor'].includes(profile.stage)||!patch||typeof patch!=='object')return false;
+ const prev=normalizeFetalAwareness(profile.bio?.fetalAwareness), next=normalizeFetalAwareness(prev);
+ const candidate=normalizeFetalAwareness(patch), changed=[];
+ for(const k of ['movement','attitude','sensation','thought','intention']){
+ // A character who does not know the pregnancy may record a sensation, not fetus-specific beliefs.
+ if(!profile.known&&['attitude','thought','intention'].includes(k))continue;
+ const v=candidate[k];if(!v||v==='未记录'||v===prev[k])continue;
+ next[k]=v;changed.push(({movement:'胎动',attitude:'情感',sensation:'体感',thought:'想法',intention:'意愿'})[k]+'：'+v);
+ }
+ if(!changed.length)return false;
+ next.updatedDate=String(profile.storyDate||'').slice(0,20);
+ next.history=[{date:next.updatedDate,day:Number.isInteger(profile.day)?profile.day:null,summary:changed.join('；').slice(0,850)},...prev.history].slice(0,30);
+ profile.bio??={};profile.bio.fetalAwareness=next;return true;
 }

@@ -45,7 +45,7 @@ import {
   FETAL_POSITIONS,
   assessDystocia,
   VITALITY_LEVEL_MAX,
-  ensureHumanBio, maternalFetalImpact, applyMaternalContext,
+  ensureHumanBio, maternalFetalImpact, applyMaternalContext, normalizeFetalAwareness,
   recalcHumanPhysiology,
   advanceHumanBioTime,
   applyHumanIntervention,
@@ -1249,6 +1249,15 @@ export function mount(root, s, save) {
 
     // TAB: Human Physiology, Multi-Unit Time, Interventions, Wardrobe, Diary & Cognition
     if (activeTab === 'humanbio') {
+      const awarenessCard=section('母胎感知与心理');
+      const awareness=normalizeFetalAwareness(p.bio?.fetalAwareness);
+      awarenessCard.append(el('small','角色主观体验，与胎儿客观检查数据分离。'));
+      for(const [label,value] of [['胎动感知',awareness.movement],['身体感受',awareness.sensation],['对胎儿情感',p.known?awareness.attitude:'妊娠尚未知晓'],['内心想法',p.known?awareness.thought:''],['行动意愿',p.known?awareness.intention:'']]){
+        const fieldBox=el('div',null,'pg-awareness-field');fieldBox.append(el('small',label),el('div',value||'未记录'));awarenessCard.append(fieldBox);
+      }
+      if(awareness.movement==='较平时减少')awarenessCard.append(el('small','正文记录胎动较平时减少；仅提示剧情关注，不能据此判定胎儿状况。'));
+      const history=el('details');history.append(el('summary','感知变化记录（'+awareness.history.length+'）'));for(const item of awareness.history){history.append(el('small',(item.date||('孕第'+(item.day??'—')+'天'))+' · '+item.summary));}awarenessCard.append(history);
+
       const impactCard=section('母体状态与胎儿影响');
       const impact=maternalFetalImpact(p);
       const names={mood:'心情',rest:'休息',nutrition:'营养',health:'健康',support:'照顾与支持'};
