@@ -771,23 +771,25 @@ export function mount(root, s, save) {
       const judge = ensureJudgeConfig(s.judge);
       const ch = getActiveChannel(judge);
 
-      const jCard = section('独立推演 API 配置（每轮 AI 回复后静默触发）');
+      const jCard = section('正文自动追踪与推演');
       jCard.append(
         row(
-          button(judge.autoRun ? '每轮自动推演：开启' : '每轮自动推演：关闭', () => (judge.autoRun = !judge.autoRun), judge.autoRun),
+          button(judge.autoRun ? '正文自动追踪：开启' : '正文自动追踪：关闭', () => (judge.autoRun = !judge.autoRun), judge.autoRun),
           el('small', '推演模式：'),
           select(
             [
+              ['auto', '自动选择（已配置 API 优先，否则本地规则）'],
               ['api', '独立副 API（OpenAI 兼容接口）'],
               ['local', '本地规则推演（零 API 消耗）']
             ],
             judge.mode,
-            v => (judge.mode = v)
+            v => {judge.mode=v;judge.explicitMode=true}
           ),
           el('span', `状态：${judge.lastStatus}`, 'pg-badge')
         )
       );
 
+      jCard.append(el('small','每轮回复结束后自动识别已建档人物；多人归属不明确时跳过，避免串档。上一条用户消息仅供语境参考。'));
       const chBar = row(
         el('small', '渠道切换：'),
         select(judge.channels.map(c => [c.id, c.name]), judge.activeChannel, v => (judge.activeChannel = v)),

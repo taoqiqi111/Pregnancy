@@ -44,10 +44,71 @@ export async function fetchJudgeModels(ch,{fetcher=globalThis.fetch,signal}={}){
  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
 }
 
+export function selectTrackingTargets(profiles, message, previousUser=''){
+  const list=(profiles||[]).filter(p=>p&&p.id&&String(p.name||'').trim());
+  const text=String(message?.mes||'').trim();
+  if(!text||!list.length)return [];
+  const aliases=p=>[p.name,...(Array.isArray(p.bindings?.cards)?p.bindings.cards.map(x=>x?.name):[])].filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim());
+  const mentions=t=>list.filter(p=>aliases(p).some(n=>t.includes(n)));
+  const named=mentions(text);
+  if(named.length===1)return [{id:named[0].id,text,context:String(previousUser||'')}];
+  if(named.length>1){
+    const chunks=new Map();
+    for(const line of text.split(/[\n。！？!?；;]+/).map(x=>x.trim()).filter(Boolean)){
+      const hits=mentions(line);
+      if(hits.length===1){const id=hits[0].id;chunks.set(id,[...(chunks.get(id)||[]),line]);}
+    }
+    return [...chunks].map(([id,lines])=>({id,text:lines.join('。'),context:''}));
+  }
+  const speaker=String(message?.name||'').trim();
+  const bySpeaker=speaker?list.filter(p=>aliases(p).includes(speaker)):[];
+  if(bySpeaker.length===1)return [{id:bySpeaker[0].id,text,context:String(previousUser||'')}];
+  if(list.length===1)return [{id:list[0].id,text,context:String(previousUser||'')}];
+  return [];
+}
+
+function parseExplicitStatus(messageText){
+  const text=String(messageText||'');
+  const clauses=text.split(/[。！？!?；;\n，,]+/).map(x=>x.trim()).filter(Boolean);
+  const uncertain=/(?:假设|如果|假如|计划|打算|可能|也许|猜测|想象|曾经|回忆|梦见|尚未|并未|没有|不确定|否认|不是|不会|未曾)/;
+  const actual=clauses.filter(x=>!uncertain.test(x));
+  const num=x=>{
+    if(/^\d+$/.test(x))return Number(x);
+    const d={'零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+    if(x==='十')return 10;
+    if(x.includes('十')){const [a,b]=x.split('十');return (a?d[a]:1)*10+(b?d[b]:0)}
+    return d[x];
+  };
+  const number='[0-9一二两三四五六七八九十零]+';
+  let daysPassed=0,observedGestationDays=null,observedCycleDay=null;
+  for(const clause of actual){
+    if(!daysPassed){
+      const m=clause.match(new RegExp('(?:过了|又过了|经过|过去了|转眼过了)\\s*('+number+')\\s*(天|日|周|星期)|(?:^|\\s)('+number+')\\s*(天|日|周|星期)后'));
+      if(m){const n=num(m[1]||m[3]);if(Number.isFinite(n))daysPassed=Math.min(365,Math.max(0,n*(['周','星期'].includes(m[2]||m[4])?7:1)))}
+      else if(/(?:次日|第二天|翌日|隔天)/.test(clause))daysPassed=1;
+    }
+    const g=clause.match(new RegExp('(?:怀孕|妊娠|孕龄|孕周|孕)\\s*(?:已满|已经|已达|达到|为|是|：|:)?\\s*('+number+')\\s*周(?:\\s*(?:\\+|零|又)?\\s*('+number+')\\s*(?:天|日))?'));
+    if(g){const w=num(g[1]),d=g[2]?num(g[2]):0;if(Number.isFinite(w)&&Number.isFinite(d)&&w>=2&&w<=45&&d>=0&&d<7)observedGestationDays=w*7+d;}
+    const c=clause.match(new RegExp('(?:月经|生理)周期\\s*第\\s*('+number+')\\s*(?:天|日)'));
+    if(c){const n=num(c[1]);if(Number.isFinite(n)&&n>=1&&n<=90)observedCycleDay=n;}
+  }
+  const addSymptoms=[],removeSymptoms=[];
+  for(const sym of ['恶心','疲劳','腰酸','尿频','胎动感知','假性宫缩(Braxton Hicks)','下肢轻度水肿','出血','液体流出','严重头痛','胎动明显减少']){
+    const key=sym.split('(')[0];
+    for(const clause of clauses){
+      if(!clause.includes(key))continue;
+      if(new RegExp('(?:没有|不再|已无|未出现|缓解了?|消失了?)\\s*'+key+'|'+key+'\\s*(?:已消失|消失了?|已缓解|缓解了?|停止了?)').test(clause)){if(!removeSymptoms.includes(sym))removeSymptoms.push(sym);}
+      else if(!uncertain.test(clause)&&!/(?:担心|预防|询问|会不会|是否|注意|风险|警惕)/.test(clause)){if(!addSymptoms.includes(sym))addSymptoms.push(sym);}
+    }
+  }
+  return {daysPassed,observedGestationDays,observedCycleDay,addSymptoms:addSymptoms.filter(x=>!removeSymptoms.includes(x)),removeSymptoms};
+}
+
 export function createJudgeConfig() {
   return {
-    autoRun: false,
-    mode: 'api', // 'api' | 'local'
+    autoRun: true,
+    trackingVersion: 1,
+    mode: 'auto', // 'auto' | 'api' | 'local'
     toolCalling: true,
     activeChannel: 'default',
     channels: [
@@ -68,14 +129,16 @@ export function createJudgeConfig() {
 
 export function ensureJudgeConfig(cfg) {
   if (!cfg || typeof cfg !== 'object') return createJudgeConfig();
-  cfg.autoRun = Boolean(cfg.autoRun);
-  cfg.mode ||= 'api';
+  if(cfg.trackingVersion!==1){cfg.autoRun=true;cfg.trackingVersion=1;}
+  cfg.autoRun = cfg.autoRun !== false;
+  cfg.mode ||= 'auto';
   cfg.toolCalling = cfg.toolCalling !== false;
   if (!Array.isArray(cfg.channels) || !cfg.channels.length) {
     cfg.channels = createJudgeConfig().channels;
   }
   for(const ch of cfg.channels) { if(ch.apiKey) setJudgeKey(ch,ch.apiKey); else delete ch.apiKey; }
   cfg.activeChannel ||= cfg.channels[0].id;
+  if(cfg.mode==='api'&&!getJudgeKey(cfg.channels.find(c=>c.id===cfg.activeChannel)||cfg.channels[0])&&!cfg.explicitMode)cfg.mode='auto';
   cfg.lastStatus ||= '待机';
   return cfg;
 }
@@ -95,6 +158,9 @@ function buildJudgeSystemPrompt(useTools = true) {
     'JSON Schema:',
     '{',
     '  "daysPassed": 0,',
+    '  "observedGestationDays": null,',
+    '  "observedCycleDay": null,',
+    '  "removeSymptoms": [],',
     '  "conceptionEvent": false,',
     '  "protectionFactor": 1.0,',
     '  "revealedKnown": false,',
@@ -103,7 +169,7 @@ function buildJudgeSystemPrompt(useTools = true) {
     '  "eventNote": "",',
     '  "sexRevealed": false',
     '}',
-    '规则：不要篡改已锁定的胎数、性别或着床天数；严禁臆造正文未提及的跨月时间跳跃。'
+    '规则：仅更新指定人物，只把本轮实际发生的事记入状态；历史回顾、否定、猜测、计划、旁人状态以及上一轮已经发生的事件均不算。上一条用户消息只用于人物及语境辨认。明确孕龄或周期日才填写 observedGestationDays/observedCycleDay（整数天数），未知填 null，不得将孕龄当成经过时间；绝对孕龄和相对时间不可重复计入。明确症状消失才填写 removeSymptoms。无变化返回空变更。不要篡改已锁定的胎数、性别或着床天数。'
   ].join('\n');
 }
 
@@ -125,31 +191,20 @@ function extractJson(text) {
 // Local deterministic parser for preview/offline testing or when mode === 'local'
 export function runLocalHeuristicJudge(messageText) {
   const txt = String(messageText || '');
-  let daysPassed = 0;
-  const dayMatch = txt.match(/(?:过了\s*(\d+)\s*天|(?:^|[，。；、\s])([0-9]+)\s*天后|过了\s*(\d+)\s*周|(?:^|[，。；、\s])([0-9]+)\s*周后|次日|第二天)/);
-  if (dayMatch) {
-    if (dayMatch[1] || dayMatch[2]) daysPassed = Math.min(60, parseInt(dayMatch[1] || dayMatch[2], 10));
-    else if (dayMatch[3] || dayMatch[4]) daysPassed = Math.min(90, parseInt(dayMatch[3] || dayMatch[4], 10) * 7);
-    else if (/次日|第二天/.test(dayMatch[0])) daysPassed = 1;
-
-  }
+  const explicit=parseExplicitStatus(txt);
   const conceptionEvent = /(?:受孕测试触发|发生了?无防护同房|完成了?无防护同房)/.test(txt) && !/(?:没有|未曾|并未|不会|计划|假设)/.test(txt);
   const revealedKnown = /(?:两条杠|早孕试纸阳性|B超确认怀孕|确诊怀孕|你怀孕了)/.test(txt) && !/(?:没有|未曾|并未|阴性|假设)/.test(txt);
   const advanceLabor = /(?:进入第一产程|进入第二产程|进入第三产程|胎盘已娩出)/.test(txt) && !/(?:没有|未曾|并未|假设)/.test(txt);
   const sexRevealed = /(?:男孩|女孩|性别是|小王子|小公主)/.test(txt);
-  const addSymptoms = [];
-  for (const sym of ['恶心', '疲劳', '腰酸', '尿频', '胎动感知', '假性宫缩(Braxton Hicks)', '下肢轻度水肿', '出血', '液体流出', '严重头痛', '胎动明显减少']) {
-    const key = sym.split('(')[0];
-    if (txt.includes(key)) addSymptoms.push(sym);
-  }
   return {
-    daysPassed,
+    ...explicit,
+    daysPassed:explicit.daysPassed,
     conceptionEvent,
     protectionFactor: /避孕|安全套/.test(txt) ? 0.05 : 1.0,
     revealedKnown,
     advanceLabor,
-    addSymptoms,
-    eventNote: txt.trim() ? `自动推演摘录：${txt.trim().slice(0, 48)}${txt.trim().length > 48 ? '…' : ''}` : '',
+    addSymptoms:explicit.addSymptoms,
+    eventNote: '',
     sexRevealed
   };
 }
@@ -158,17 +213,20 @@ export async function runJudgePipeline({
   state,
   profile,
   messageText,
+  previousUser = '',
   applyActions,
   signal
 }) {
   if(signal?.aborted) throw new Error("推演已取消");
   const cfg = ensureJudgeConfig(state.judge);
+  const selected=getActiveChannel(cfg);
+  const effectiveMode=cfg.mode==='auto'?(selected?.endpoint&&getJudgeKey(selected)?'api':'local'):cfg.mode;
   const packet = rollPool(state.dice, false);
   let verdict = null;
   let toolResults = [];
   let source = 'local';
 
-  if (cfg.mode === 'api') {
+  if (effectiveMode === 'api') {
     const ch = getActiveChannel(cfg);
     if (ch && ch.endpoint && getJudgeKey(ch)) {
       try {
@@ -196,7 +254,8 @@ export async function runJudgePipeline({
                   }
                 },
                 dice: packet.values,
-                latestReply: String(messageText || '').slice(-2500)
+                previousUserContext: String(previousUser||'').slice(-1800),
+                latestReply: String(messageText || '').slice(-16000)
               })
             }
           ]
@@ -237,9 +296,9 @@ export async function runJudgePipeline({
   }
 
   if (!verdict && !toolResults.length) {
-    if (cfg.mode === 'api') throw new Error('API 未返回有效推演结果');
+    if (effectiveMode === 'api') throw new Error('API 未返回有效推演结果');
     verdict = runLocalHeuristicJudge(messageText);
-    if (source === 'local' && cfg.mode === 'local') {
+    if (source === 'local' && effectiveMode === 'local') {
       cfg.lastStatus = '本地规则推演完成';
     }
   } else {
@@ -253,7 +312,14 @@ export async function runJudgePipeline({
     for (const k of ['conceptionEvent','revealedKnown','advanceLabor','sexRevealed']) verdict[k] = verdict[k] === true;
     verdict.addSymptoms = Array.isArray(verdict.addSymptoms) ? verdict.addSymptoms.filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(0,20) : [];
     verdict.eventNote = typeof verdict.eventNote==='string' ? verdict.eventNote.slice(0,500) : '';
-    if (verdict.daysPassed > 0 && !toolResults.some(r => r.name === 'pg_advance_time')) {
+    const explicitGest=verdict.observedGestationDays;
+    const explicitCycle=verdict.observedCycleDay;
+    const validGest=Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&(profile.stage==='pregnancy'||profile.stage==='labor');
+    const validCycle=Number.isInteger(explicitCycle)&&explicitCycle>=1&&explicitCycle<=profile.cycleLength&&profile.stage==='cycle';
+    const advancedByTool=toolResults.some(r=>r.name==='pg_advance_time');
+    if(!advancedByTool&&validGest&&explicitGest>profile.day){applyActions.advanceDays(profile,explicitGest-profile.day);logs.push('正文孕龄同步至 '+Math.floor(explicitGest/7)+'周+'+explicitGest%7+'天');}
+    if(!advancedByTool&&validCycle&&explicitCycle!==profile.cycleDay){profile.cycleDay=explicitCycle;logs.push('正文周期日同步至第 '+explicitCycle+' 天');}
+    if (verdict.daysPassed > 0 && !advancedByTool && !validGest && !validCycle) {
       applyActions.advanceDays(profile, verdict.daysPassed);
       logs.push(`时间推进 +${verdict.daysPassed} 天`);
     }
@@ -283,6 +349,10 @@ export async function runJudgePipeline({
         if (sym && !profile.symptoms.includes(sym)) profile.symptoms.push(sym);
       }
       logs.push(`新增症状：${verdict.addSymptoms.join('、')}`);
+    }
+    if(Array.isArray(verdict.removeSymptoms)){
+      const removed=profile.symptoms.filter(x=>verdict.removeSymptoms.includes(x));
+      if(removed.length){profile.symptoms=profile.symptoms.filter(x=>!removed.includes(x));logs.push('症状已解除：'+removed.join('、'));}
     }
     if (verdict.eventNote) {
       profile.events.push({ day: profile.day, text: verdict.eventNote });

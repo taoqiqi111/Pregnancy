@@ -1,7 +1,7 @@
 import { fresh, ensureState, prompt, advance, applyConceptionResult, nextLabor, syncAchievements } from './engine.js';
 import { mount, mountFloatingOrb } from './ui.js';
 import { captureFloor, rollbackDeleted, floorId, isFloorExcluded } from './rollback.js';
-import { runJudgePipeline } from './judge-api.js';
+import { runJudgePipeline, selectTrackingTargets } from './judge-api.js';
 import { getHostContext } from './host-adapter.js';
 import { makePregnancyEntry } from './entry-ui.js';
 
@@ -65,7 +65,7 @@ function reconcile() {
 }
 function enqueueReceived(id) {
   const h = getHostContext();
-  if (!pluginEnabled || !sameHost(h) || !Array.isArray(h.chat) || !current.enabled) return;
+  if (!pluginEnabled || !sameHost(h) || !Array.isArray(h.chat) || !current.judge?.autoRun) return;
   reconcile();
   const s = current, epoch = generation, index = Number(id), m = h.chat[index];
   if (!m || m.is_user || m.is_system) return;
@@ -73,7 +73,7 @@ function enqueueReceived(id) {
   safeCall(h.saveChat);
   const live = () => {
     const hh = getHostContext();
-    if (!pluginEnabled || generation !== epoch || !sameHost(hh, s) || !s.enabled) return null;
+    if (!pluginEnabled || generation !== epoch || !sameHost(hh, s) || !s.judge?.autoRun) return null;
     const i = hh.chat?.findIndex(x => floorId(x) === fid) ?? -1;
     const mm = hh.chat?.[i];
     return i >= 0 && String(mm?.mes || '') === text && (mm?.swipe_id ?? 0) === swipe ? {h:hh,i} : null;
@@ -84,33 +84,40 @@ function enqueueReceived(id) {
     if (!captureFloor(s, match.h.chat, match.i)) return;
     save(s, false);
     const frame = s.floorFrames.find(f => f.id === fid);
-    const p = s.profiles.find(x => x.id === s.active);
-    if (!p || !s.judge?.autoRun) { render?.(); return; }
-    const baseline = JSON.stringify([p, s.dice]);
-    const work = { profiles: [clone(p)], active: p.id, dice: clone(s.dice), judge: clone(s.judge) };
-    const controller = new AbortController(); pending = controller;
-    try {
-      const res = await runJudgePipeline({state:work, profile:work.profiles[0], messageText:text, applyActions:actions, signal:controller.signal});
-      const target = s.profiles.find(x=>x.id===p.id);
-      if (!live() || controller.signal.aborted || !target || !s.floorFrames.includes(frame) || isFloorExcluded(s,fid)) return;
-      if (JSON.stringify([target,s.dice]) !== baseline) {
-        frame.note = '状态已手动修改，本次推演结果未应用'; save(s); render?.(); return;
+    const previous=match.h.chat.slice(0,match.i).reverse().find(x=>x.is_user&&!x.is_system);
+    const targets=selectTrackingTargets(s.profiles,match.h.chat[match.i],previous?.mes||'');
+    if(!targets.length){frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
+    const baseline=JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel]);
+    const work={profiles:clone(s.profiles),active:s.active,dice:clone(s.dice),judge:clone(s.judge)};
+    const controller=new AbortController();pending=controller;
+    s.judge.lastStatus='正在读取正文…';save(s,false);render?.();
+    try{
+      const summaries=[];
+      for(const item of targets){
+        if(!live()||controller.signal.aborted||isFloorExcluded(s,fid))return;
+        const p=work.profiles.find(x=>x.id===item.id);if(!p)continue;
+        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal});
+        summaries.push(p.name+'：'+res.summary);
       }
-      Object.assign(target, work.profiles[0]); s.dice = work.dice;
-      for (const key of ['lastStatus','lastRunAt','lastSummary']) s.judge[key] = work.judge[key];
-      frame.note = res.summary; save(s); render?.();
-    } catch (e) {
-      if (live() && !controller.signal.aborted && s.floorFrames.includes(frame)) {
-        frame.note = '推演失败，未修改生理状态';
-        s.judge.lastStatus = String(e?.message || '推演失败'); save(s); render?.();
+      if(!live()||controller.signal.aborted||!s.floorFrames.includes(frame)||isFloorExcluded(s,fid))return;
+      if(JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel])!==baseline){
+        frame.note='状态或渠道已手动修改，本次结果未应用';s.judge.lastStatus=frame.note;save(s);render?.();return;
       }
+      for(const p of work.profiles){const target=s.profiles.find(x=>x.id===p.id);if(target)Object.assign(target,p);}
+      s.dice=work.dice;
+      s.judge.lastRunAt=work.judge.lastRunAt;
+      s.judge.lastSummary=summaries.join('；');
+      s.judge.lastStatus='正文追踪完成 · '+targets.length+' 位角色';
+      frame.note=s.judge.lastSummary;save(s);render?.();
+    }catch(e){
+      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();}
     } finally { if (pending === controller) pending = null; }
   });
 }
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.3.4',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition});
+  entry = makePregnancyEntry(target,{version:'3.4.0',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
