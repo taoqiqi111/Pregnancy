@@ -8,6 +8,7 @@ import { makePregnancyEntry } from './entry-ui.js';
 const KEY = 'pregnancy_v2';
 let current = null, render = null, renderFab = null, lastPrompt = null;
 let generation = 0, queue = Promise.resolve(), pending = null;
+let manualBusy = false;
 let entry = null, panelRender = null, panelDirty = true;
 let orbVisible = true, pluginEnabled = true;
 try { pluginEnabled = localStorage.getItem('pregnancy:plugin-enabled') !== '0'; } catch {}
@@ -36,7 +37,7 @@ function save(s = current, refreshOrb = true) {
   if (refreshOrb && orbVisible && pluginEnabled) renderFab?.();
   refreshOrbVisibility(); updateEntryStatus();
 }
-function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); }
+function invalidate() { generation++; pending?.abort(); pending = null; queue = Promise.resolve(); manualBusy=false; entry?.setBusy?.(false); }
 function load() {
   invalidate();
   const h = getHostContext();
@@ -83,15 +84,15 @@ function enqueueReceived(id, manual = false) {
     if (!match || isFloorExcluded(s, fid)) return;
     let frame = s.floorFrames.find(f => f.id === fid);
     if(frame && !manual) return;
-    if(frame && manual && (frame.applied===true || frame.applied===undefined && !frame.retryable)){
-      match.h.notify('此楼已有历史快照，无法安全重复推演；请在时光机恢复该楼前状态后再试','info');return;
-    }
+    const correctionOnly=!!(frame && manual && (frame.applied===true || frame.applied===undefined && !frame.retryable));
+    if(manual && frame && s.floorFrames.at(-1)!==frame){match.h.notify('后面已有状态记录，请先在时光机回档再推演该楼','info');return;}
     if(!frame){if(!captureFloor(s,match.h.chat,match.i))return;frame=s.floorFrames.find(f=>f.id===fid);}
     if(!frame)return;
-    frame.applied=false;frame.retryable=true;
+    if(!correctionOnly){frame.applied=false;frame.retryable=true;}
     save(s,false);
     const previous=match.h.chat.slice(0,match.i).reverse().find(x=>x.is_user&&!x.is_system);
-    const targets=selectTrackingTargets(s.profiles,match.h.chat[match.i],previous?.mes||'');
+    let targets=selectTrackingTargets(s.profiles,match.h.chat[match.i],previous?.mes||'');
+    if(manual && !targets.length){const selected=s.profiles.find(p=>p.id===s.active);if(selected)targets=[{id:selected.id,text,context:previous?.mes||''}];}
     if(!targets.length){frame.note='未识别到唯一可归属的人物，未修改状态';s.judge.lastStatus=frame.note;save(s);render?.();return;}
     const baseline=JSON.stringify([s.profiles,s.dice,s.judge.mode,s.judge.activeChannel]);
     const work={profiles:clone(s.profiles),active:s.active,dice:clone(s.dice),judge:clone(s.judge)};
@@ -102,7 +103,7 @@ function enqueueReceived(id, manual = false) {
       for(const item of targets){
         if(!live()||controller.signal.aborted||isFloorExcluded(s,fid))return;
         const p=work.profiles.find(x=>x.id===item.id);if(!p)continue;
-        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal});
+        const res=await runJudgePipeline({state:work,profile:p,messageText:item.text,previousUser:item.context,applyActions:actions,signal:controller.signal,correctionOnly});
         summaries.push(p.name+'：'+res.summary);
       }
       if(!live()||controller.signal.aborted||!s.floorFrames.includes(frame)||isFloorExcluded(s,fid))return;
@@ -113,33 +114,35 @@ function enqueueReceived(id, manual = false) {
       s.dice=work.dice;
       s.judge.lastRunAt=work.judge.lastRunAt;
       s.judge.lastSummary=summaries.join('；');
-      s.judge.lastStatus='正文追踪完成 · '+targets.length+' 位角色';
-      frame.applied=true;frame.retryable=false;frame.note=s.judge.lastSummary;save(s);render?.();
+      s.judge.lastStatus=(correctionOnly?'状态校准完成':'正文追踪完成')+' · '+targets.length+' 位角色';
+      frame.applied=true;frame.retryable=false;frame.note=s.judge.lastSummary;save(s);render?.();if(manual)match.h.notify(s.judge.lastStatus+'：'+s.judge.lastSummary,'info');
     }catch(e){
-      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();}
+      if(live()&&!controller.signal.aborted&&s.floorFrames.includes(frame)){frame.note='推演失败，未修改状态';s.judge.lastStatus=String(e?.message||e);save(s);render?.();if(manual)match.h.notify('推演失败：'+s.judge.lastStatus,'warning');}
     } finally { if (pending === controller) pending = null; }
   });
+  return queue;
 }
 function syncRecentConfirmation(){
  const h=getHostContext(),s=current;
  if(!pluginEnabled||!sameHost(h)||!Array.isArray(h.chat))return;
- if(pending){h.notify('正在推演，请勿重复点击','info');return;}
+ if(pending||manualBusy){h.notify('正在推演，请勿重复点击','info');return;}
  if(!s.profiles.length){h.notify('请先建立人物档案','warning');return;}
  let index=h.chat.length-1;
  while(index>=0&&(h.chat[index].is_user||h.chat[index].is_system||!String(h.chat[index].mes||'').trim()))index--;
  if(index<0){h.notify('没有可推演的AI正文','warning');return;}
  if(isFloorExcluded(s,floorId(h.chat[index]))){h.notify('此楼已排除追踪','warning');return;}
+ manualBusy=true;entry?.setBusy?.(true);
  h.notify('开始读取最近一条AI正文','info');
- enqueueReceived(index,true);
+ const epoch=generation;Promise.resolve(enqueueReceived(index,true)).finally(()=>{if(epoch===generation){manualBusy=false;entry?.setBusy?.(false);}});
 }
 function init() {
   const h = getHostContext(), target = h.findMountTarget?.();
   if (!h.available || document.getElementById('pregnancy-v2-dialog')) return;
-  entry = makePregnancyEntry(target,{version:'3.5.1',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
+  entry = makePregnancyEntry(target,{version:'3.5.2',initialOrb:orbVisible,initialEnabled:pluginEnabled,onEnabledChange:setPluginEnabled,onOpen:()=>{if(panelDirty||!panelRender)refreshPanel()},onOrbChange:setOrbVisible,onOrbReset:resetOrbPosition,onSync:syncRecentConfirmation});
   entry.setEnabled(pluginEnabled);
   load();
   const on = (name, fn) => { if (h.eventTypes?.[name]) h.eventSource?.on(h.eventTypes[name],fn); };
-  on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',enqueueReceived);
+  on('CHAT_CHANGED',load); on('MESSAGE_RECEIVED',id=>enqueueReceived(id,false));
   for (const name of ['MESSAGE_DELETED','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_UPDATED']) on(name,reconcile);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true }); else init();

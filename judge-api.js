@@ -230,13 +230,14 @@ export async function runJudgePipeline({
   messageText,
   previousUser = '',
   applyActions,
-  signal
+  signal,
+  correctionOnly = false
 }) {
   if(signal?.aborted) throw new Error("推演已取消");
   const cfg = ensureJudgeConfig(state.judge);
   const selected=getActiveChannel(cfg);
   const effectiveMode=cfg.mode==='auto'?(selected?.endpoint&&getJudgeKey(selected)?'api':'local'):cfg.mode;
-  const packet = rollPool(state.dice, false);
+  const packet = rollPool(correctionOnly?JSON.parse(JSON.stringify(state.dice)):state.dice, false);
   const direct=detectConfirmedPregnancy(messageText);
   let verdict = null;
   let toolResults = [];
@@ -251,7 +252,7 @@ export async function runJudgePipeline({
           temperature: Number(ch.temperature ?? 0.2),
           max_tokens: Number(ch.maxTokens ?? 700),
           messages: [
-            { role: 'system', content: buildJudgeSystemPrompt(cfg.toolCalling) },
+            { role: 'system', content: buildJudgeSystemPrompt(cfg.toolCalling&&!correctionOnly)+(correctionOnly?'\n本轮为已处理楼层的安全复核，只提取当前明确的绝对孕龄、周期日及已知妊娠，不执行相对时间、受孕判定、分娩推进、症状变化或工具。':'') },
             {
               role: 'user',
               content: JSON.stringify({
@@ -276,7 +277,7 @@ export async function runJudgePipeline({
             }
           ]
         };
-        if (cfg.toolCalling) {
+        if (cfg.toolCalling && !correctionOnly) {
           body.tools = HUMAN_TOOL_DEFINITIONS;
           body.tool_choice = 'auto';
         }
@@ -295,7 +296,7 @@ export async function runJudgePipeline({
         const data = await res.json();
         if(signal?.aborted) throw new Error("推演已取消");
         const msgObj = data?.choices?.[0]?.message || {};
-        if (Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
+        if (!correctionOnly && Array.isArray(msgObj.tool_calls) && msgObj.tool_calls.length) {
           toolResults = dispatchToolCalls(profile, msgObj.tool_calls, applyActions);
           source = `API ToolCall (${ch.name})`;
         }
@@ -328,6 +329,7 @@ export async function runJudgePipeline({
     for (const k of ['conceptionEvent','revealedKnown','advanceLabor','sexRevealed']) verdict[k] = verdict[k] === true;
     verdict.addSymptoms = Array.isArray(verdict.addSymptoms) ? verdict.addSymptoms.filter(x=>typeof x==='string').map(x=>x.slice(0,80)).slice(0,20) : [];
     verdict.eventNote = typeof verdict.eventNote==='string' ? verdict.eventNote.slice(0,500) : '';
+    if(correctionOnly){verdict.daysPassed=0;verdict.conceptionEvent=false;verdict.advanceLabor=false;verdict.sexRevealed=false;verdict.addSymptoms=[];verdict.removeSymptoms=[];verdict.eventNote='';}
     const explicitGest=verdict.observedGestationDays??direct.age;
     if(profile.stage==='cycle'&&(verdict.confirmedPregnancy===true||direct.confirmed)&&Number.isInteger(explicitGest)&&explicitGest>=14&&explicitGest<=321&&typeof applyActions.startPregnancy==='function'){
       applyActions.startPregnancy(profile,explicitGest,1);profile.known=verdict.revealedKnown===true||direct.confirmed;logs.push('正文确认妊娠，建立孕龄 '+Math.floor(explicitGest/7)+'周+'+explicitGest%7+'天档案（胎数暂按单胎）');
@@ -380,6 +382,6 @@ export async function runJudgePipeline({
   }
 
   cfg.lastRunAt = new Date().toLocaleTimeString();
-  cfg.lastSummary = logs.join('；') || '本轮正文无显著生理状态变更';
+  cfg.lastSummary = logs.join('；') || (correctionOnly?'此楼已处理，未发现需要校准的绝对状态；未重复推进时间':'本轮正文无显著生理状态变更');
   return { source, verdict, toolResults, summary: cfg.lastSummary, dice: packet };
 }

@@ -1,5 +1,5 @@
 /* Native magic-wand entry and responsive panel shell. */
-export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.5.1",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
+export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.5.2",initialOrb=true,initialEnabled=true,onEnabledChange,onOrbReset,onSync}={}){
   const e=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
   const b=(text,cls)=>{const n=e('button',cls,text);n.type='button';return n};
   const status=e('small','pg-entry-status','请先进入聊天');
@@ -25,5 +25,5 @@ export function makePregnancyEntry(target,{onOpen,onOrbChange,version="3.5.1",in
   const ensureMenu=()=>{const menu=document.getElementById('extensionsMenu');if(!menu)return false;if(menu.querySelector('#pregnancy-wand-entry'))return true;const item=e('div','list-group-item flex-container flexGap5 interactable');item.id='pregnancy-wand-entry';item.tabIndex=0;item.setAttribute('role','button');item.setAttribute('aria-haspopup','dialog');item.append(e('div','fa-solid fa-person-pregnant extensionsMenuExtensionButton'),e('span',null,'孕期档案'));item.addEventListener('click',openDialog);item.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openDialog()}});menu.append(item);return true};
   ensureMenu();
   if(typeof MutationObserver==='function'){const observer=new MutationObserver(records=>{if(records.some(r=>r.target?.id==='extensionsMenu'||Array.from(r.addedNodes||[]).some(n=>n.nodeType===1&&(n.id==='extensionsMenu'||n.querySelector?.('#extensionsMenu')))))ensureMenu()});observer.observe(document.body,{childList:true,subtree:true})}
-  return {panel,scroll,open:openDialog,close:closeDialog,isOpen,setStatus:text=>{status.textContent=text},setOrbVisible:value=>{toggle.checked=!!value},setEnabled:value=>{enabled.checked=!!value;toggle.disabled=!value}};
+  return {panel,scroll,open:openDialog,close:closeDialog,isOpen,setBusy:value=>{sync.disabled=!!value;sync.textContent=value?'推演中…':'立即推演'},setStatus:text=>{status.textContent=text},setOrbVisible:value=>{toggle.checked=!!value},setEnabled:value=>{enabled.checked=!!value;toggle.disabled=!value}};
 }
