@@ -516,20 +516,14 @@ export function mount(root, s, save) {
         )
       );
 
-      // 22 Stage Text-Only Milestones
-      const stageCard = section(`全周期阶段说明（纯文字 · 共 ${STAGE_ILLUSTRATIONS.length} 阶段）`);
-      stageCard.append(el('small', `当前阶段：${currentArt.title} — ${currentArt.subtitle}`));
-      const gal = el('div', null, 'pg-gallery');
-      for (const item of STAGE_ILLUSTRATIONS) {
-        const c = el('div', null, 'pg-art-card' + (item.id === currentArt.id ? ' is-current' : ''));
-        c.style.textAlign = 'left';
-        c.append(
-          el('div', item.title, 'pg-stat-val'),
-          el('small', item.subtitle)
-        );
-        gal.append(c);
-      }
-      stageCard.append(gal);
+      // Only show the current stage; resolveStageIllustration updates on every render.
+      const stageCard = section('当前阶段说明');
+      const currentStage = el('div', null, 'pg-current-stage');
+      currentStage.append(
+        el('div', currentArt.title, 'pg-stat-val'),
+        el('div', currentArt.subtitle)
+      );
+      stageCard.append(currentStage);
     }
 
     // TAB 2: Placenta & Amniotic Fluid Dynamic Calculation
